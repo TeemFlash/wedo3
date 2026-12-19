@@ -29,6 +29,7 @@ W.ICONS = {
   left: '<path d="M19 12H5M11 6l-6 6 6 6"/>',
   right: '<path d="M5 12h14M13 6l6 6-6 6"/>',
   any: '<path d="M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3"/>',
+  brick: '<rect x="3" y="9" width="18" height="10" rx="1.5"/><path d="M6 9V6.5h4V9M14 9V6.5h4V9"/>',
   star: '<path d="m12 3 2.8 5.8 6.2.9-4.5 4.4 1 6.3L12 17.5l-5.5 2.9 1-6.3L3 9.7l6.2-.9z" fill="currentColor" stroke-linejoin="round"/>'
 };
 

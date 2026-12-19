@@ -631,6 +631,7 @@
     load();
     $('#btnMenu').innerHTML = W.icon('folder', 28);
     $('#btnRemote').innerHTML = W.icon('pad', 30) + '<span>Пульт</span>';
+    $('#btnBuild').innerHTML = W.icon('brick', 30) + '<span>Собрать</span>';
     $('#btnUndo').innerHTML = W.icon('undo', 28) + '<span>Отменить</span>';
     $('#btnStart').innerHTML = W.icon('play', 40);
     $('#btnStop').innerHTML = W.icon('stop', 34);

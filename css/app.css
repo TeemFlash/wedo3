@@ -45,6 +45,7 @@ button:disabled { cursor: default; opacity: .35; }
   border-radius: var(--r); background: var(--plate); font-weight: 800; font-size: 17px;
 }
 .tbtn.install { background: #2f5fe8; color: #fff; }
+a.tbtn { text-decoration: none; color: inherit; }
 .tbtn[hidden] { display: none; }
 .tbtn:not(:disabled):active { transform: scale(.96); }
 .levels { display: flex; gap: 6px; background: var(--plate); padding: 5px; border-radius: 20px; }
@@ -390,7 +391,7 @@ input[type=range] { width: 100%; height: 44px; accent-color: #ef7414; margin: 0;
   .cat { width: 64px; font-size: 12px; }
   .go { width: 84px; } .go, .halt { height: 68px; }
   .swatches { grid-template-columns: repeat(3, 1fr); }
-  #btnUndo span { display: none; }
+  #btnUndo span, #btnBuild span { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition: none !important; }

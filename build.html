@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Инструкции сборки — WeDo 3.0</title>
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#2f6fde">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="css/build.css">
+</head>
+<body class="build-page">
+<div class="bapp">
+  <header class="top">
+    <div class="top-left">
+      <a class="tbtn" href="./" id="btnBack" aria-label="Назад к программе"></a>
+      <h1 class="btitle">Инструкции сборки</h1>
+    </div>
+    <div class="top-right">
+      <button class="tbtn pdf" id="btnPdf" disabled></button>
+    </div>
+  </header>
+
+  <aside class="bside" id="bside">
+    <form class="ask" id="ask" autocomplete="off">
+      <label for="askText">Что собрать?</label>
+      <div class="ask-row">
+        <input id="askText" type="text" placeholder="например: синяя машинка без датчика" enterkeyhint="go">
+        <button type="submit" class="ask-go" aria-label="Собрать"></button>
+      </div>
+      <p class="ask-hint" id="askHint">Напиши словами или выбери модель ниже.</p>
+    </form>
+    <div class="kinds" id="kinds" role="radiogroup" aria-label="Модель"></div>
+    <div class="bopts" id="bopts"></div>
+    <div class="bside-actions">
+      <button type="button" class="act" id="btnRandom"></button>
+      <button type="button" class="act" id="btnImport"></button>
+    </div>
+    <p class="bcredit">3D-модели деталей: <a href="https://library.ldraw.org" target="_blank" rel="noopener">библиотека LDraw</a>, лицензия CC BY 2.0. <a href="parts/CREDITS.txt" target="_blank">Авторы</a>.</p>
+  </aside>
+
+  <main class="bmain" id="bmain">
+    <div class="bstatus" id="bstatus"></div>
+    <div class="pages" id="pages"></div>
+  </main>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script src="js/blocks.js"></script>
+<script src="js/ldraw.js"></script>
+<script src="js/models.js"></script>
+<script src="js/pdf.js"></script>
+<script src="js/build.js"></script>
+</body>
+</html>
