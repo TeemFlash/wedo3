@@ -368,7 +368,7 @@
     if (act === 'export') { exportFile(); return; }
     if (act === 'import') { importFile(); return; }
     if (act === 'connect') { closeSheet(); connectHub(); return; }
-    if (act === 'install' && installPrompt) { installPrompt.prompt(); installPrompt.userChoice.then(function () { installPrompt = null; }); closeSheet(); return; }
+    if (act === 'install') { closeSheet(); doInstall(); return; }
 
     var f = sheetId && findBlock(sheetId);
     if (!f) return;
@@ -473,7 +473,7 @@
         }).join('');
         return '<button type="button" class="ex" data-example="' + i + '"><span class="ex-blocks">' + first + '</span><span class="ex-name">' + ex.name + '</span><span class="ex-stars">' + stars + '</span></button>';
       }).join('') + '</div>' +
-      '<div class="sh-actions">' + (installPrompt ? '<button type="button" class="act try" data-act="install">Установить на устройство</button>' : '') +
+      '<div class="sh-actions">' + (standalone ? '' : '<button type="button" class="act try" data-act="install">Установить на телефон</button>') +
       '<button type="button" class="act" data-act="export">Сохранить в файл</button>' +
       '<button type="button" class="act" data-act="import">Открыть файл</button></div>';
     openSheet(html);
@@ -648,6 +648,8 @@
     $('#btnUndo').addEventListener('click', undo);
     $('#btnMenu').addEventListener('click', openMenu);
     $('#btnRemote').addEventListener('click', openRemote);
+    $('#btnInstall').innerHTML = W.icon('down', 26) + '<span>Установить</span>';
+    $('#btnInstall').addEventListener('click', doInstall);
     $('#sheet').addEventListener('pointerdown', onRemoteDown);
     $('#sheet').addEventListener('pointerup', remoteRelease);
     $('#sheet').addEventListener('pointercancel', remoteRelease);
@@ -701,8 +703,26 @@
 
   /* ---------- Установка на телефон ---------- */
   var installPrompt = null;
-  window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); installPrompt = e; });
-  window.addEventListener('appinstalled', function () { installPrompt = null; toast('WeDo 3.0 установлено'); });
+  var standalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+  window.addEventListener('beforeinstallprompt', function (e) {
+    e.preventDefault(); installPrompt = e;
+    if (!standalone) $('#btnInstall').hidden = false;
+  });
+  window.addEventListener('appinstalled', function () { installPrompt = null; $('#btnInstall').hidden = true; toast('WeDo 3.0 установлено'); });
+  function doInstall() {
+    if (installPrompt) {
+      installPrompt.prompt();
+      installPrompt.userChoice.then(function () { installPrompt = null; $('#btnInstall').hidden = true; });
+      return;
+    }
+    var ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    var text = standalone ? 'Приложение уже установлено и открыто.' :
+      ios ? 'На iPhone и iPad Safari не умеет подключаться к роботу. Установи бесплатный браузер Bluefy, открой в нём эту страницу и нажми «Поделиться» → «На экран Домой».' :
+      'Открой меню браузера Chrome (три точки справа сверху) и выбери «Установить приложение» или «Добавить на главный экран». Если такого пункта нет, обнови Chrome и открой страницу ещё раз.';
+    openSheet('<div class="sh-head"><div><h2>Установить на телефон</h2><p>' + text + '</p></div>' +
+      '<button type="button" class="x" data-act="close" aria-label="Закрыть">' + W.icon('close', 28) + '</button></div>' +
+      '<div class="sh-actions"><button type="button" class="act done" data-act="close" data-focus>Понятно</button></div>');
+  }
   if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
     window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () { /* без офлайна */ }); });
   }

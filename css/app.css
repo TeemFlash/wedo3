@@ -44,6 +44,8 @@ button:disabled { cursor: default; opacity: .35; }
   display: flex; align-items: center; justify-content: center; gap: 8px;
   border-radius: var(--r); background: var(--plate); font-weight: 800; font-size: 17px;
 }
+.tbtn.install { background: #2f5fe8; color: #fff; }
+.tbtn[hidden] { display: none; }
 .tbtn:not(:disabled):active { transform: scale(.96); }
 .levels { display: flex; gap: 6px; background: var(--plate); padding: 5px; border-radius: 20px; }
 .lvl {

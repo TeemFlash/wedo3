@@ -1,5 +1,5 @@
 /* WeDo 3.0 — офлайн-режим: файлы приложения сохраняются на устройстве */
-var CACHE = 'wedo3-v2';
+var CACHE = 'wedo3-v3';
 var FILES = ['./', 'index.html', 'css/app.css', 'js/blocks.js', 'js/hub.js', 'js/engine.js', 'js/ui.js',
   'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png'];
 
