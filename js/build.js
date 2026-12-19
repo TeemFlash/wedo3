@@ -49,6 +49,11 @@
           var col = LD.COLORS[c];
           return '<button type="button" class="bswb' + (o[op.key] === c ? ' on' : '') + '" style="--s:' + col[0] + '" data-key="' + op.key + '" data-val="' + c + '" aria-label="' + col[2] + '"></button>';
         }).join('') + '</div>';
+      } else if (op.type === 'toggles') {
+        body = '<div class="bchips">' + op.items.map(function (it) {
+          return '<button type="button" class="bchip tog' + (o[it[0]] ? ' on' : '') + '" aria-pressed="' + !!o[it[0]] + '" data-toggle="' + it[0] + '">' +
+            '<i class="tick">' + (o[it[0]] ? W.icon('check', 18) : '') + '</i>' + it[1] + '</button>';
+        }).join('') + '</div>' + electroHint(o);
       } else {
         body = '<div class="bchips">' + op.items.map(function (it) {
           return '<button type="button" class="bchip' + (o[op.key] === it[0] ? ' on' : '') + '" data-key="' + op.key + '" data-val="' + esc(JSON.stringify(it[0])) + '">' + it[1] + '</button>';
@@ -56,6 +61,12 @@
       }
       return '<div class="bopt"><span class="bopt-l">' + op.label + '</span>' + body + '</div>';
     }).join('');
+  }
+  function electroHint(o) {
+    var n = MODELS.devices(o), t = '';
+    if (n && !o.hub) t = 'Без смартхаба мотор и датчики не заработают, но в модель они встанут.';
+    else if (n > 2) t = 'У хаба два порта: одновременно работают только два устройства из трёх.';
+    return t ? '<p class="bwarn">' + t + '</p>' : '';
   }
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
 
@@ -345,7 +356,10 @@
   function randomModel() {
     var k = pick(MODELS.KINDS);
     S.imported = null; S.kind = k.id; S.opts = {};
-    k.opts.forEach(function (op) { S.opts[op.key] = op.type === 'color' ? pick(MODELS.PALETTE) : pick(op.items)[0]; });
+    k.opts.forEach(function (op) {
+      if (op.type === 'toggles') op.items.forEach(function (it) { S.opts[it[0]] = Math.random() < 0.6; });
+      else S.opts[op.key] = op.type === 'color' ? pick(MODELS.PALETTE) : pick(op.items)[0];
+    });
     renderKinds(); renderOpts(); generate();
   }
 
@@ -376,6 +390,8 @@
       renderKinds(); renderOpts(); generate();
     });
     $('#bopts').addEventListener('click', function (e) {
+      var tg = e.target.closest('[data-toggle]');
+      if (tg) { var key = tg.dataset.toggle; S.opts[key] = !curOpts()[key]; renderOpts(); regen(); return; }
       var b = e.target.closest('[data-key]'); if (!b) return;
       var v = b.classList.contains('bswb') ? +b.dataset.val : JSON.parse(b.dataset.val);
       S.opts[b.dataset.key] = v;
