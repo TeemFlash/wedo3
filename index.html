@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>WeDo 3.0</title>
+<meta name="claude:search" content="Детская среда программирования для робота-конструктора WeDo 2.0. Ребёнок собирает программу из крупных цветных блоков-кирпичиков в строку слева направо и запускает её на роботе по Bluetooth или во встроенном симуляторе с мотором, лампой и датчиками. Похоже на ScratchJr и визуальные блочные редакторы для младших школьников.">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#2f6fde">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;800;900&display=swap" rel="stylesheet">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22%3E%3Crect x=%222%22 y=%226%22 width=%2220%22 height=%2216%22 rx=%223%22 fill=%22%232f6fde%22/%3E%3Crect x=%225%22 y=%223%22 width=%225%22 height=%224%22 rx=%221%22 fill=%22%232f6fde%22/%3E%3Crect x=%2214%22 y=%223%22 width=%225%22 height=%224%22 rx=%221%22 fill=%22%232f6fde%22/%3E%3C/svg%3E">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<div class="app" id="app">
+  <header class="top">
+    <div class="top-left">
+      <button class="tbtn" id="btnMenu" aria-label="Мои программы и примеры"></button>
+      <button class="tbtn" id="btnRemote" aria-label="Пульт: управлять роботом без программы"></button>
+      <div class="levels" id="levels" role="radiogroup" aria-label="Уровень"></div>
+    </div>
+    <div class="top-mid">
+      <button class="tbtn" id="btnUndo" aria-label="Отменить"></button>
+    </div>
+    <div class="top-right">
+      <button class="go" id="btnStart" aria-label="Старт"></button>
+      <button class="halt" id="btnStop" aria-label="Стоп"></button>
+    </div>
+  </header>
+
+  <main class="program" id="program" aria-label="Программа"></main>
+
+  <section class="palette" id="palette" aria-label="Блоки">
+    <nav class="cats" id="cats"></nav>
+    <div class="shelf" id="shelf"></div>
+    <div class="trash" id="trash" aria-hidden="true"></div>
+  </section>
+
+  <aside class="hubpanel" id="hubpanel" aria-label="Хаб"></aside>
+</div>
+
+<div class="sheet-wrap" id="sheetWrap" hidden>
+  <div class="sheet" id="sheet" role="dialog" aria-modal="true"></div>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script src="js/blocks.js"></script>
+<script src="js/hub.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/ui.js"></script>
+</body>
+</html>
