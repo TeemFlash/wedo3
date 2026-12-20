@@ -119,7 +119,7 @@ var BOOK = (function () {
     g.fillStyle = PLATE; g.fillRect(0, 0, PW, PH);
     rr(g, 50, 50, PW - 100, PH - 100, 48); g.fillStyle = '#fff'; g.fill();
     var img = LD.snapshot(all, parts, { width: 1300, height: 900, lat: model.look.lat, lon: model.look.lon, pad: 0.04 });
-    fitDraw(g, img, 420, 200, 1260, 900);
+    fitDraw(g, img, 770, 150, 910, 960);
     font(g, 34, 900); g.fillStyle = BLUE; g.fillText('WeDo 3.0 · инструкция', 120, 170);
     font(g, 104, 900); g.fillStyle = INK; wrap(g, model.title, 120, 300, 620, 110, 3);
     var chips = [all.length + ' ' + plural(all.length, 'деталь', 'детали', 'деталей'), nSteps + ' ' + plural(nSteps, 'шаг', 'шага', 'шагов')];
@@ -199,9 +199,9 @@ var BOOK = (function () {
     g.fillStyle = PLATE; g.fillRect(0, 0, PW, PH);
     rr(g, 50, 50, PW - 100, PH - 100, 48); g.fillStyle = '#fff'; g.fill();
     var img = LD.snapshot(all, parts, { width: 1100, height: 850, lat: 24, lon: model.look.lon + 180, pad: 0.05 });
-    fitDraw(g, img, 640, 150, 1040, 850);
+    fitDraw(g, img, 760, 150, 920, 850);
     font(g, 110, 900); g.fillStyle = '#1f9d55'; g.fillText('Готово!', 120, 260);
-    font(g, 36, 800); g.fillStyle = INK; wrap(g, model.finish || '', 120, 360, 520, 50, 9);
+    font(g, 30, 800); g.fillStyle = INK; wrap(g, model.finish || '', 120, 340, 600, 40, 17);
     font(g, 20, 700); g.fillStyle = INK2;
     wrap(g, '3D-модели деталей: LDraw Parts Library (library.ldraw.org), лицензия Creative Commons Attribution 2.0. ' +
       'Полный список авторов — в файле parts/CREDITS.txt приложения. LEGO и WeDo — товарные знаки LEGO Group, ' +

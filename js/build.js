@@ -5,13 +5,13 @@
 
   var KIND_ICON = {
     car: '<rect x="3" y="9" width="18" height="6" rx="2"/><path d="M6 9l2-4h8l2 4"/><circle cx="7.5" cy="17" r="2.2"/><circle cx="16.5" cy="17" r="2.2"/>',
-    gears: '<circle cx="8" cy="12" r="4"/><circle cx="17" cy="12" r="3"/><path d="M8 6v2M8 16v2M2 12h2M12 12h1M17 7.5v1.5M17 15v1.5M21.5 12H20"/>',
+    bench: '<circle cx="8" cy="12" r="4"/><circle cx="17" cy="12" r="3"/><path d="M8 6v2M8 16v2M2 12h2M12 12h1M17 7.5v1.5M17 15v1.5M21.5 12H20"/>',
     worm: '<path d="M3 16h12"/><path d="M5 13l2 6M8 13l2 6M11 13l2 6"/><circle cx="17" cy="8" r="4"/><path d="M17 2v2M21 8h2M13 8h-2"/>',
     file: '<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/>'
   };
   function kicon(n, s) { return '<svg class="ico" width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + KIND_ICON[n] + '</svg>'; }
 
-  var S = { kind: 'gears', opts: {}, imported: null, pages: [], title: '', token: 0, busy: false };
+  var S = { kind: 'bench', opts: {}, imported: null, pages: [], title: '', token: 0, busy: false };
 
   function toast(t, ms) {
     var el = $('#toast'); el.textContent = t; el.classList.add('on');
@@ -152,6 +152,9 @@
     renderKinds(); renderOpts(); generate();
   }
 
+  /* смена передачи меняет механизм — название из запроса больше не подходит */
+  function b0(e) { var b = e.target.closest('[data-key]'); return b && b.dataset.key === 'drive'; }
+
   /* ---------- Запуск ---------- */
   function init() {
     $('#btnBack').innerHTML = W.icon('left', 26) + '<span>Меню</span>';
@@ -161,9 +164,11 @@
     $('#btnImport').innerHTML = W.icon('folder', 24) + '<span>Своя модель</span>';
     document.querySelector('.ask-go').innerHTML = W.icon('right', 28);
     var q = new URLSearchParams(location.search);
-    if (q.get('kind') && MODELS.kind(q.get('kind'))) {
-      S.kind = q.get('kind');
-      try { S.opts = JSON.parse(q.get('o') || '{}'); } catch (e) { S.opts = {}; }
+    if (q.get('kind') && MODELS.has(q.get('kind'))) {
+      var qo = {};
+      try { qo = JSON.parse(q.get('o') || '{}'); } catch (e) { qo = {}; }
+      var nk = MODELS.normalize(q.get('kind'), qo);
+      S.kind = nk.kind; S.opts = nk.opts;
     }
     renderKinds(); renderOpts();
 
@@ -171,8 +176,8 @@
       e.preventDefault();
       var t = $('#askText').value.trim(); if (!t) return;
       var r = MODELS.parseRequest(t);
-      if (!r) { $('#askHint').textContent = 'Пока умею: зубчатую передачу, червячную передачу (лебёдку) и машинку. Или открой свою модель из файла.'; $('#askHint').classList.add('warn'); return; }
-      $('#askHint').textContent = 'Собираю: ' + MODELS.kind(r.kind).name.toLowerCase() + '. Детали можно поменять ниже.';
+      if (!r) { $('#askHint').textContent = 'Не понял, что собрать. Попробуй: «карусель», «кран», «вентилятор», «трактор», «двойная понижающая передача». Или открой свою модель из файла.'; $('#askHint').classList.add('warn'); return; }
+      $('#askHint').textContent = 'Собираю' + (r.opts.title ? ' «' + r.opts.title + '»' : '') + ': ' + MODELS.describe(r.kind, MODELS.build(r.kind, r.opts).opts) + '. Можно поменять ниже.';
       $('#askHint').classList.remove('warn');
       S.imported = null; S.kind = r.kind; S.opts = r.opts;
       renderKinds(); renderOpts(); generate();
@@ -186,6 +191,7 @@
     });
     $('#bopts').addEventListener('click', function (e) {
       var tg = e.target.closest('[data-toggle]');
+      if (e.target.closest('[data-key]') && b0(e)) delete S.opts.title;
       if (tg) { var key = tg.dataset.toggle; S.opts[key] = !curOpts()[key]; renderOpts(); regen(); return; }
       var b = e.target.closest('[data-key]'); if (!b) return;
       var v = b.classList.contains('bswb') ? +b.dataset.val : JSON.parse(b.dataset.val);

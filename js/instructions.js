@@ -3,14 +3,15 @@
   'use strict';
   var $ = function (s) { return document.querySelector(s); };
   var READY = [
-    { title: 'Понижающая передача', note: 'Колесо медленнее мотора, но сильнее', src: { kind: 'gears', opts: { ratio: 'down', dist: true } } },
-    { title: 'Повышающая передача', note: 'Колесо быстрее мотора', src: { kind: 'gears', opts: { ratio: 'up', dist: false } } },
-    { title: 'Прямая передача', note: 'Две шестерёнки по 24 зуба', src: { kind: 'gears', opts: { ratio: 'same', dist: false, tilt: true } } },
-    { title: 'Промежуточная шестерёнка', note: 'Колесо крутится в ту же сторону', src: { kind: 'gears', opts: { ratio: 'idler', dist: true } } },
-    { title: 'Лебёдка с пультом', note: 'Червячная передача, пульт наклона', src: { kind: 'worm', opts: { dist: false, tilt: true } } },
-    { title: 'Лебёдка с датчиком', note: 'Включается, когда поднесёшь руку', src: { kind: 'worm', opts: { dist: true, tilt: false } } },
-    { title: 'Машинка-разведчик', note: 'Останавливается перед стеной', src: { kind: 'car', opts: { dist: true, tilt: false } } },
-    { title: 'Машинка с пультом', note: 'Управляй наклоном пульта', src: { kind: 'car', opts: { dist: false, tilt: true } } }
+    { title: 'Понижающая передача', note: 'Колесо медленнее мотора, но сильнее', src: { kind: 'bench', opts: { drive: 'down', dist: true } } },
+    { title: 'Двойная понижающая', note: 'В 9 раз медленнее мотора', src: { kind: 'bench', opts: { drive: 'double', dist: false } } },
+    { title: 'Вентилятор', note: 'Повышающая передача', src: { kind: 'bench', opts: { drive: 'up', dist: true } } },
+    { title: 'Промежуточная шестерёнка', note: 'Колесо крутится в ту же сторону', src: { kind: 'bench', opts: { drive: 'idler', dist: false, tilt: true } } },
+    { title: 'Карусель', note: 'Конические шестерёнки, поворот на 90°', src: { kind: 'bench', opts: { drive: 'bevel', dist: true } } },
+    { title: 'Подъёмный кран', note: 'Червячная передача, пульт наклона', src: { kind: 'bench', opts: { drive: 'worm', dist: false, tilt: true } } },
+    { title: 'Машинка-разведчик', note: 'Останавливается перед стеной', src: { kind: 'car', opts: { drive: 'direct', dist: true } } },
+    { title: 'Трактор', note: 'Понижающий привод через шестерёнки', src: { kind: 'car', opts: { drive: 'down', dist: false, tilt: true } } },
+    { title: 'Гоночная машинка', note: 'Повышающий привод', src: { kind: 'car', opts: { drive: 'up', dist: true } } }
   ];
   READY.forEach(function (r) { r.src.opts.title = r.title; });
 

@@ -10,7 +10,9 @@ var MODELS = (function () {
     I: [1, 0, 0, 0, 1, 0, 0, 0, 1],
     Y90: [0, 0, -1, 0, 1, 0, 1, 0, 0],   /* длинная сторона детали X → вдоль Z */
     Y180: [-1, 0, 0, 0, 1, 0, 0, 0, -1],
-    Y270: [0, 0, 1, 0, 1, 0, -1, 0, 0]
+    Y270: [0, 0, 1, 0, 1, 0, -1, 0, 0],
+    X90: [1, 0, 0, 0, 0, 1, 0, -1, 0],   /* ось детали Z → вертикально */
+    Z90: [0, -1, 0, 1, 0, 0, 0, 0, 1]    /* ось-деталь X → вертикально */
   };
   function P(id, color, x, y, z, rot) { return { id: id, color: color, m: [x, y, z].concat(ROT[rot || 'I']) }; }
 
@@ -63,7 +65,7 @@ var MODELS = (function () {
     if (o.dist) list.push('датчик расстояния');
     if (o.tilt) list.push('датчик наклона');
     var t = 'Подключи к хабу ' + list.slice(0, 2).join(' и ') + '.';
-    if (list.length > 2) t += ' У хаба только два порта, поэтому ' + list[2] + ' подключай вместо одного из датчиков.';
+    if (list.length > 2) t += ' У хаба два порта: ' + list[2] + ' подключай вместо датчика расстояния.';
     return t + ' ' + what;
   }
   /* Пульт: оранжевый кирпич 2×4 и датчик наклона на нём, стоит отдельно от модели */
@@ -71,23 +73,36 @@ var MODELS = (function () {
     return { text: 'Отдельно собери пульт: оранжевый кирпич 2×4, сверху датчик наклона.', parts: [P('3001', C.ORANGE, x, y, z), P('20841', C.WHITE, x, y - 24, z)] };
   }
 
-  /* ---------- Зубчатая передача ----------
-     Основа: две чёрные пластины 2×16 поперёк, на них две оранжевые 2×6.
-     Стенка: балка-кирпич 1×12 на двух белых пластинах 1×12, отверстия стенки — на высоте оси мотора.
-     Мотор стоит за стенкой, его ось проходит через отверстие; шестерёнки и колесо — перед стенкой. */
-  var RATIOS = {
-    down: { name: 'Понижающая', title: 'Понижающая передача', inG: '10928', outG: '3648b', outZ: -20,
+  /* ---------- Механизм на стенде ----------
+     Передачи собираются из модулей. Три вида стенда:
+     • стенка — мотор за балкой 1×12, шестерёнки и колесо перед ней (прямая, понижающая, повышающая,
+       одинаковые, с промежуточной, двойная понижающая);
+     • червячная — червяк на оси мотора, шестерёнка на поперечной оси между двумя башенками;
+     • коническая — ось мотора поворачивает вертикальную ось, сверху крутится карусель. */
+  var DRIVES = {
+    down: { name: 'Понижающая', title: 'Понижающая передача', frame: 'wall', stages: [['10928', '3648b', -20]],
       text: 'Маленькая шестерёнка на моторе крутит большую: колесо вращается в 3 раза медленнее мотора, зато сильнее.' },
-    up: { name: 'Повышающая', title: 'Повышающая передача', inG: '3648b', outG: '10928', outZ: -20,
+    double: { name: 'Двойная понижающая', title: 'Двойная понижающая передача', frame: 'wall', stages: [['10928', '3648b', -20], ['10928', '3648b', 20]],
+      text: 'Две ступени по 1:3: колесо вращается в 9 раз медленнее мотора и очень сильно.' },
+    up: { name: 'Повышающая', title: 'Повышающая передача', frame: 'wall', stages: [['3648b', '10928', -20]],
       text: 'Большая шестерёнка на моторе крутит маленькую: колесо вращается в 3 раза быстрее мотора.' },
-    same: { name: 'Прямая', title: 'Прямая передача', inG: '3648b', outG: '3648b', outZ: 0,
+    same: { name: 'Одинаковые шестерёнки', title: 'Прямая зубчатая передача', frame: 'wall', stages: [['3648b', '3648b', 0]],
       text: 'Две одинаковые шестерёнки: колесо крутится с той же скоростью, что и мотор, но в обратную сторону.' },
-    idler: { name: 'С промежуточной', title: 'Промежуточная шестерёнка', inG: '3648b', midG: '10928', outG: '3648b', outZ: 20,
-      text: 'Между шестерёнками стоит промежуточная: колесо крутится в ту же сторону, что и мотор, а скорость не меняется.' }
+    idler: { name: 'С промежуточной', title: 'Промежуточная шестерёнка', frame: 'wall', stages: [['3648b', '10928', -20], [null, '3648b', 20]],
+      text: 'Между шестерёнками стоит промежуточная: колесо крутится в ту же сторону, что и мотор, а скорость не меняется.' },
+    direct: { name: 'Без передачи', title: 'Прямой привод', frame: 'wall', stages: [],
+      text: 'Колесо сидит прямо на оси мотора и крутится с его скоростью.' },
+    worm: { name: 'Червячная', title: 'Червячная передача', frame: 'worm',
+      text: 'Червяк за один оборот сдвигает шестерёнку всего на один зуб: колёса крутятся в 24 раза медленнее мотора, зато очень сильно. Покрути колесо рукой — червяк его не пустит.' },
+    bevel: { name: 'Поворот на 90°', title: 'Карусель', frame: 'bevel',
+      text: 'Конические шестерёнки поворачивают вращение на 90°: мотор лежит, а карусель крутится вокруг вертикальной оси. Шестерёнка 12 крутит 20, поэтому карусель медленнее мотора.' }
   };
   function gearName(id) { return id === '10928' ? 'маленькую шестерёнку (8 зубьев)' : 'большую шестерёнку (24 зуба)'; }
-  function gears(o) {
-    var r = RATIOS[o.ratio] || RATIOS.down, steps = [], ay = -22;
+  var GN = { '10928': 'маленькая', '3648b': 'большая' };
+
+  /* Стенка: основа, стенка, мотор, затем ступени передачи и колесо */
+  function wallBench(o, d, steps) {
+    var ay = -22;
     steps.push({ text: 'Положи две чёрные пластины 2×16 рядом, на расстоянии двух шипов друг от друга.',
       parts: [P('4282', C.BLACK, -20, 16, 0, 'Y90'), P('4282', C.BLACK, 60, 16, 0, 'Y90')] });
     steps.push({ text: 'Скрепи их двумя оранжевыми пластинами 2×6 с отверстиями.',
@@ -97,33 +112,51 @@ var MODELS = (function () {
     steps.push({ text: 'Сверху поставь салатовую балку 1×12 с отверстиями — это стенка для осей.',
       parts: [P('3895', C.LIME, -30, -32, 0, 'Y90')] });
     steps.push({ text: 'Поставь мотор за стенкой: отверстие для оси смотрит в стенку.',
-      parts: [P('21980', C.WHITE, 0, -48, -60, 'Y270')], look: { lat: 30, lon: 150 } });
-    steps.push({ text: 'Вставь ось 3 через стенку в мотор и надень на неё ' + gearName(r.inG) + '.',
-      parts: [P('4519', C.GREY, -30, ay, -60), P(r.inG, C.DGREY, -50, ay, -60, 'Y90')] });
-    if (r.midG) {
-      steps.push({ text: 'В соседнее отверстие вставь вторую ось 3 с маленькой шестерёнкой и закрепи её полувтулкой. Она должна сцепиться с большой.',
-        parts: [P('4519', C.GREY, -50, ay, -20), P(r.midG, C.DGREY, -50, ay, -20, 'Y90'), P('32123a', C.YELLOW, -65, ay, -20, 'Y90')] });
+      parts: [P('21980', C.WHITE, 0, -48, -60, 'Y270')] });
+    var st = d.stages, outZ, wheelX, outAxle;
+    if (!st.length) {
+      /* без передачи: колесо прямо на оси мотора */
+      steps.push({ text: 'Вставь ось 6 через стенку в мотор.', parts: [P('3706', C.BLACK, -60, ay, -60)] });
+      outZ = -60; wheelX = -88;
+    } else {
+      steps.push({ text: 'Вставь ось 3 через стенку в мотор и надень на неё ' + gearName(st[0][0]) + '.',
+        parts: [P('4519', C.GREY, -30, ay, -60), P(st[0][0], C.DGREY, -50, ay, -60, 'Y90')] });
+      if (st.length === 1) {
+        outZ = st[0][2]; wheelX = -88;
+        steps.push({ text: 'Вставь ось 6 в стенку так, чтобы ' + GN[st[0][1]] + ' шестерёнка на ней сцепилась с первой. Закрепи полувтулкой.',
+          parts: [P('3706', C.BLACK, -80, ay, outZ), P(st[0][1], C.DGREY, -50, ay, outZ, 'Y90'), P('32123a', C.YELLOW, -65, ay, outZ, 'Y90')] });
+      } else if (st[1][0]) {
+        /* двойная: на средней оси две шестерёнки в разных плоскостях */
+        steps.push({ text: 'Собери среднюю ось: ось 3, на неё большую шестерёнку и маленькую. Вставь её в стенку так, чтобы большая сцепилась с первой.',
+          parts: [P('4519', C.GREY, -50, ay, st[0][2]), P(st[0][1], C.DGREY, -50, ay, st[0][2], 'Y90'), P(st[1][0], C.DGREY, -70, ay, st[0][2], 'Y90')] });
+        outZ = st[1][2]; wheelX = -108;
+        steps.push({ text: 'Вставь ось 6 в стенку, на ней большая шестерёнка сцепляется с маленькой на средней оси.',
+          parts: [P('3706', C.BLACK, -80, ay, outZ), P(st[1][1], C.DGREY, -70, ay, outZ, 'Y90')] });
+      } else {
+        /* промежуточная шестерёнка */
+        steps.push({ text: 'В соседнее отверстие вставь вторую ось 3 с маленькой шестерёнкой и закрепи её полувтулкой. Она должна сцепиться с большой.',
+          parts: [P('4519', C.GREY, -50, ay, st[0][2]), P(st[0][1], C.DGREY, -50, ay, st[0][2], 'Y90'), P('32123a', C.YELLOW, -65, ay, st[0][2], 'Y90')] });
+        outZ = st[1][2]; wheelX = -88;
+        steps.push({ text: 'Вставь ось 6 в стенку так, чтобы большая шестерёнка на ней сцепилась с промежуточной. Закрепи полувтулкой.',
+          parts: [P('3706', C.BLACK, -80, ay, outZ), P(st[1][1], C.DGREY, -50, ay, outZ, 'Y90'), P('32123a', C.YELLOW, -65, ay, outZ, 'Y90')] });
+      }
     }
-    steps.push({ text: 'Вставь ось 6 в стенку так, чтобы ' + (r.outG === '10928' ? 'маленькая' : 'большая') + ' шестерёнка на ней сцепилась с ' + (r.midG ? 'промежуточной' : 'первой') + '. Закрепи полувтулкой.',
-      parts: [P('3706', C.BLACK, -80, ay, r.outZ), P(r.outG, C.DGREY, -50, ay, r.outZ, 'Y90'), P('32123a', C.YELLOW, -65, ay, r.outZ, 'Y90')] });
-    steps.push({ text: 'Надень шину на диск, посади колесо на ось и закрепи втулкой.',
-      parts: [P('55982', C.WHITE, -90, ay, r.outZ, 'Y270'), P('92402', C.BLACK, -90, ay, r.outZ, 'Y270'), P('3713', C.GREY, -120, ay, r.outZ, 'Y90')] });
+    steps.push({ text: 'Надень шину на диск, посади колесо на ось и закрепи полувтулкой.',
+      parts: [P('55982', C.WHITE, wheelX, ay, outZ, 'Y270'), P('92402', C.BLACK, wheelX, ay, outZ, 'Y270'), P('32123a', C.YELLOW, wheelX - 22, ay, outZ, 'Y90')] });
     steps.push({ text: 'Поставь смартхаб на основу рядом с мотором.', parts: [P('19071c01', C.WHITE, 40, -64, 60)] });
     if (o.dist) steps.push({ text: 'Поставь датчик расстояния на мотор: «глаза» смотрят вперёд, над шестерёнками.', parts: [P('20844', C.WHITE, 0, -72, -60, 'Y180')] });
     if (o.tilt) steps.push(tiltRemote(40, 0, 230));
-    var what = r.text;
-    if (o.dist) what += ' Поднеси руку к датчику и запускай мотор блоком «Когда близко».';
-    if (o.tilt) what += ' Наклоняй пульт: в одну сторону мотор крутится вперёд, в другую — назад.';
-    return { title: o.title || r.title, steps: steps, look: { lat: 28, lon: 145 }, finish: wiring(o, what) };
+    return { lat: 28, lon: 145 };
   }
 
-  /* ---------- Червячная передача (лебёдка) ----------
-     Червяк на оси мотора крутит большую шестерёнку на поперечной оси. Эту ось держат две башенки,
-     на её концах — колёса-барабаны. Червячная передача сильно замедляет и не даёт крутить назад. */
-  function worm(o) {
-    var steps = [];
+  /* Общая основа червячного и конического стенда: две пластины 2×16 вдоль, мотор и хаб на них,
+     спереди поперёк оранжевая пластина и две башенки из кирпичей 1×2 */
+  function longBase(steps, towerText) {
     steps.push({ text: 'Положи две чёрные пластины 2×16 рядом.',
       parts: [P('4282', C.BLACK, 60, 8, -20), P('4282', C.BLACK, 60, 8, 20)] });
+  }
+  function wormBench(o, d, steps) {
+    longBase(steps);
     steps.push({ text: 'Спереди поперёк положи оранжевую пластину 2×6 с отверстиями.', parts: [P('32001', C.ORANGE, -60, 0, 0, 'Y90')] });
     steps.push({ text: 'Построй по краям две башенки из лазурных кирпичей 1×2.',
       parts: [P('3004', C.AZURE, -60, -24, -50), P('3004', C.AZURE, -60, -24, 50), P('3004', C.AZURE, -60, -48, -50), P('3004', C.AZURE, -60, -48, 50)] });
@@ -139,16 +172,47 @@ var MODELS = (function () {
     steps.push({ text: 'Поставь смартхаб на основу за мотором.', parts: [P('19071c01', C.WHITE, 160, -64, 0)] });
     if (o.dist) steps.push({ text: 'Поставь датчик расстояния на мотор: «глаза» смотрят вбок.', parts: [P('20844', C.WHITE, 0, -72, 0, 'Y90')] });
     if (o.tilt) steps.push(tiltRemote(40, -8, -200));
-    var what = 'Червяк за один оборот сдвигает шестерёнку всего на один зуб: колёса крутятся в 24 раза медленнее мотора, зато очень сильно. Покрути колесо рукой — червяк его не пустит.';
-    if (o.dist) what += ' С блоком «Когда близко» лебёдка сама поедет, когда поднесёшь руку.';
-    if (o.tilt) what += ' Наклоняй пульт, чтобы мотать лебёдку туда и обратно.';
-    return { title: o.title || 'Червячная передача', steps: steps, look: { lat: 26, lon: -40 }, finish: wiring(o, what) };
+    return { lat: 26, lon: -40 };
+  }
+  function bevelBench(o, d, steps) {
+    longBase(steps);
+    steps.push({ text: 'Спереди поперёк положи оранжевую пластину 2×6 с отверстиями.', parts: [P('32001', C.ORANGE, -80, 0, 0, 'Y90')] });
+    steps.push({ text: 'Построй по краям две башенки из лазурных кирпичей 1×2.',
+      parts: [P('3004', C.AZURE, -80, -24, -50), P('3004', C.AZURE, -80, -24, 50), P('3004', C.AZURE, -80, -48, -50), P('3004', C.AZURE, -80, -48, 50)] });
+    steps.push({ text: 'Поставь мотор за башенками: отверстие для оси смотрит вперёд.', parts: [P('21980', C.WHITE, 0, -48, 0, 'Y270')] });
+    steps.push({ text: 'Вставь в мотор ось 3 и надень на её конец коническую шестерёнку 12.',
+      parts: [P('4519', C.GREY, -35, -22, 0), P('32270', C.BLACK, -55, -22, 0, 'Y90')] });
+    steps.push({ text: 'Вставь ось 6 стоймя в среднее отверстие нижней пластины и надень коническую шестерёнку 20. Она ложится зубьями на шестерёнку 12.',
+      parts: [P('3706', C.BLACK, -80, -52, 0, 'Z90'), P('18575', C.BLACK, -80, -37, 0, 'X90')] });
+    steps.push({ text: 'Накрой башенки второй оранжевой пластиной 2×6, ось проходит через среднее отверстие. Сверху надень полувтулку.',
+      parts: [P('32001', C.ORANGE, -80, -56, 0, 'Y90'), P('32123a', C.YELLOW, -80, -65, 0, 'X90')] });
+    steps.push({ text: 'Надень шину на диск и посади колесо на верх оси — это карусель.',
+      parts: [P('55982', C.WHITE, -80, -92, 0, 'X90'), P('92402', C.BLACK, -80, -92, 0, 'X90')] });
+    steps.push({ text: 'Поставь смартхаб на основу за мотором.', parts: [P('19071c01', C.WHITE, 160, -64, 0)] });
+    if (o.dist) steps.push({ text: 'Поставь датчик расстояния на мотор: «глаза» смотрят вбок.', parts: [P('20844', C.WHITE, 0, -72, 0, 'Y90')] });
+    if (o.tilt) steps.push(tiltRemote(40, -8, -200));
+    return { lat: 26, lon: -40 };
+  }
+  function bench(o) {
+    var d = DRIVES[o.drive] || DRIVES.down, steps = [];
+    var look = d.frame === 'worm' ? wormBench(o, d, steps) : d.frame === 'bevel' ? bevelBench(o, d, steps) : wallBench(o, d, steps);
+    var what = d.text;
+    if (o.dist) what += ' Поднеси руку к датчику и запускай мотор блоком «Когда близко».';
+    if (o.tilt) what += ' Наклоняй пульт: в одну сторону мотор крутится вперёд, в другую — назад.';
+    return { title: o.title || d.title, steps: steps, look: look, finish: wiring(o, what) };
   }
 
   /* ---------- Машинка ----------
-     Рама из двух балок 1×12, мотор висит под пластиной и крутит заднее левое колесо своей осью. */
+     Рама из двух балок 1×12. Мотор висит под пластиной и крутит заднее левое колесо:
+     прямо своей осью или через две шестерёнки снаружи рамы. */
+  var CAR_DRIVES = {
+    direct: { name: 'Прямой', text: 'Мотор крутит заднее колесо прямо своей осью.' },
+    down: { name: 'Понижающий', text: 'Маленькая шестерёнка на моторе крутит большую на колесе: машинка едет в 3 раза медленнее, зато сильная, как трактор.' },
+    up: { name: 'Повышающий', text: 'Большая шестерёнка на моторе крутит маленькую на колесе: машинка едет в 3 раза быстрее, но слабее.' }
+  };
   function car(o) {
-    var steps = [];
+    var steps = [], dr = CAR_DRIVES[o.drive] ? o.drive : 'direct', geared = dr !== 'direct';
+    var mx = geared ? 40 : 80;
     steps.push({ text: 'Положи две салатовые балки 1×12 с отверстиями параллельно.',
       parts: [P('3895', C.LIME, 0, 0, -70), P('3895', C.LIME, 0, 0, 70)] });
     steps.push({ text: 'На каждую балку положи белую пластину 1×12.',
@@ -156,20 +220,30 @@ var MODELS = (function () {
     steps.push({ text: 'Сверху — по две белые пластины 1×6.',
       parts: [P('3666', C.WHITE, -60, -16, -70), P('3666', C.WHITE, 60, -16, -70), P('3666', C.WHITE, -60, -16, 70), P('3666', C.WHITE, 60, -16, 70)] });
     steps.push({ text: 'Соедини балки зелёными пластинами 2×8: одна спереди, одна сзади.',
-      parts: [P('3738', C.GREEN, -80, -24, 0, 'Y90'), P('3738', C.GREEN, 80, -24, 0, 'Y90')] });
+      parts: [P('3738', C.GREEN, -80, -24, 0, 'Y90'), P('3738', C.GREEN, mx, -24, 0, 'Y90')] });
     steps.push({ text: 'Переверни раму и прижми мотор к задней пластине. Отверстие для оси смотрит на левую балку.',
-      parts: [P('21980', C.WHITE, 80, -16, -40)], look: { lat: -25, lon: 30 } });
-    steps.push({ text: 'Вставь ось 4 с упором через балку в мотор. Справа вставь ось 3.',
-      parts: [P('87083', C.DGREY, 80, 10, -80, 'Y270'), P('4519', C.GREY, 80, 10, 90, 'Y90')] });
-    steps.push({ text: 'Надень шины на диски и поставь задние колёса.',
-      parts: [P('55982', C.WHITE, 80, 10, -100), P('92402', C.BLACK, 80, 10, -100), P('55982', C.WHITE, 80, 10, 100, 'Y180'), P('92402', C.BLACK, 80, 10, 100, 'Y180')] });
+      parts: [P('21980', C.WHITE, mx, -16, -40)], look: { lat: -25, lon: 30 } });
+    if (!geared) {
+      steps.push({ text: 'Вставь ось 4 с упором через балку в мотор. Справа вставь ось 3.',
+        parts: [P('87083', C.DGREY, 80, 10, -80, 'Y270'), P('4519', C.GREY, 80, 10, 90, 'Y90')] });
+      steps.push({ text: 'Надень шины на диски и поставь задние колёса.',
+        parts: [P('55982', C.WHITE, 80, 10, -100), P('92402', C.BLACK, 80, 10, -100), P('55982', C.WHITE, 80, 10, 100, 'Y180'), P('92402', C.BLACK, 80, 10, 100, 'Y180')] });
+    } else {
+      var gm = dr === 'down' ? '10928' : '3648b', gw = dr === 'down' ? '3648b' : '10928';
+      steps.push({ text: 'Вставь ось 3 через балку в мотор и надень на неё ' + gearName(gm) + '.',
+        parts: [P('4519', C.GREY, 40, 10, -70, 'Y90'), P(gm, C.DGREY, 40, 10, -90)] });
+      steps.push({ text: 'Сзади проведи ось 7 через левую балку, по пути надень ' + gearName(gw) + '. Справа вставь ось 4 с упором.',
+        parts: [P('44294', C.GREY, 80, 10, -70, 'Y90'), P(gw, C.DGREY, 80, 10, -90), P('87083', C.DGREY, 80, 10, 100, 'Y90')] });
+      steps.push({ text: 'Надень шины на диски и поставь задние колёса.',
+        parts: [P('55982', C.WHITE, 80, 10, -120), P('92402', C.BLACK, 80, 10, -120), P('55982', C.WHITE, 80, 10, 120, 'Y180'), P('92402', C.BLACK, 80, 10, 120, 'Y180')] });
+    }
     steps.push({ text: 'Проведи ось 10 через обе балки спереди и надень передние колёса.',
       parts: [P('3737', C.BLACK, -80, 10, 0, 'Y90'), P('55982', C.WHITE, -80, 10, -100), P('92402', C.BLACK, -80, 10, -100),
         P('55982', C.WHITE, -80, 10, 100, 'Y180'), P('92402', C.BLACK, -80, 10, 100, 'Y180')] });
     steps.push({ text: 'Поставь смартхаб сверху на обе пластины, кнопкой назад.', parts: [P('19071c01', C.WHITE, 0, -96, 0, 'Y90')] });
     if (o.dist) steps.push({ text: 'Поставь на хаб датчик расстояния: «глаза» смотрят вперёд.', parts: [P('20844', C.WHITE, -20, -120, 0, 'Y180')] });
     if (o.tilt) steps.push(tiltRemote(0, 24, -230));
-    var what = 'Мотор крутит заднее колесо прямо своей осью — это прямой привод. Мотор по часовой — машинка едет.';
+    var what = CAR_DRIVES[dr].text + ' Мотор по часовой — машинка едет.';
     if (o.dist) what += ' С блоком «Когда близко» она остановится перед стеной.';
     if (o.tilt) what += ' Наклоняй пульт и управляй мотором блоком «Когда наклон».';
     return { title: o.title || 'Машинка', steps: steps, look: { lat: 28, lon: 40 }, finish: wiring(o, what) };
@@ -177,43 +251,78 @@ var MODELS = (function () {
 
   /* ---------- Список генераторов и их настройки ---------- */
   var SENSORS = { key: 'electro', label: 'Датчики (хаб и мотор есть всегда)', type: 'toggles', items: [['dist', 'Датчик расстояния'], ['tilt', 'Датчик наклона']] };
+  function items(map) { return Object.keys(map).map(function (k) { return [k, map[k].name]; }); }
   var KINDS = [
-    { id: 'gears', name: 'Зубчатая передача', make: gears, def: { ratio: 'down', dist: true, tilt: false },
-      opts: [
-        { key: 'ratio', label: 'Передача', type: 'choice', items: Object.keys(RATIOS).map(function (k) { return [k, RATIOS[k].name]; }) },
-        SENSORS
-      ] },
-    { id: 'worm', name: 'Червячная передача', make: worm, def: { dist: false, tilt: true }, opts: [SENSORS] },
-    { id: 'car', name: 'Машинка', make: car, def: { dist: true, tilt: false }, opts: [SENSORS] }
+    { id: 'bench', name: 'Механизм', make: bench, def: { drive: 'down', dist: true, tilt: false },
+      opts: [{ key: 'drive', label: 'Передача', type: 'choice', items: items(DRIVES) }, SENSORS] },
+    { id: 'car', name: 'Машинка', make: car, def: { drive: 'direct', dist: true, tilt: false },
+      opts: [{ key: 'drive', label: 'Привод', type: 'choice', items: items(CAR_DRIVES) }, SENSORS] }
   ];
-  function has(id) { return KINDS.some(function (k) { return k.id === id; }); }
+  /* старые названия моделей из сохранённых инструкций */
+  var ALIAS = { gears: function (o) { o.drive = o.ratio || 'down'; }, worm: function (o) { o.drive = 'worm'; } };
+  function normalize(id, opts) {
+    var o = {}; Object.keys(opts || {}).forEach(function (key) { o[key] = opts[key]; });
+    if (ALIAS[id]) { ALIAS[id](o); id = 'bench'; }
+    return { kind: id, opts: o };
+  }
+  function has(id) { return !!ALIAS[id] || KINDS.some(function (k) { return k.id === id; }); }
   function kind(id) { return KINDS.filter(function (k) { return k.id === id; })[0]; }
 
-  /* ---------- Запрос словами: «червячная передача с пультом» ---------- */
+  /* ---------- Запрос словами ----------
+     Ищем, что это за вещь (машинка, вентилятор, кран, карусель…), и подбираем модули:
+     основу, передачу и датчики. Название модели берём из запроса. */
+  var THEMES = [
+    [/карусел/, 'bench', 'bevel', 'Карусель'], [/юл[аук]|волчок/, 'bench', 'bevel', 'Юла'], [/миксер|венчик/, 'bench', 'bevel', 'Миксер'],
+    [/поворотн|телескоп|радар|антенн/, 'bench', 'bevel', 'Поворотная антенна'],
+    [/кран/, 'bench', 'worm', 'Подъёмный кран'], [/лебедк/, 'bench', 'worm', 'Лебёдка'], [/лифт|подъемник/, 'bench', 'worm', 'Подъёмник'],
+    [/шлагбаум|ворот/, 'bench', 'worm', 'Ворот'],
+    [/вентилятор/, 'bench', 'up', 'Вентилятор'], [/пропеллер|вертолет|самолет/, 'bench', 'up', 'Пропеллер'], [/мельниц/, 'bench', 'down', 'Мельница'],
+    [/точил|дрел|сверл/, 'bench', 'up', 'Точилка'], [/час[ыо]|стрелк/, 'bench', 'double', 'Часы'], [/колесо обозрен|обозрени/, 'bench', 'double', 'Колесо обозрения'],
+    [/трактор/, 'car', 'down', 'Трактор'], [/вездеход|грузовик|самосвал/, 'car', 'down', 'Вездеход'], [/гонк|болид|гоночн/, 'car', 'up', 'Гоночная машинка'],
+    [/джип|багги|машин|авто|тачк|car/, 'car', null, null]
+  ];
   function parseRequest(text) {
     var t = ' ' + text.toLowerCase().replace(/ё/g, 'е') + ' ';
-    var k = null, o = {};
-    if (/червя|лебед|подъемн/.test(t)) k = 'worm';
-    else if (/машин|авто|тачк|гонк|джип|багги|car/.test(t)) k = 'car';
-    else if (/зубч|шестер|передач|редукт|механизм|gear/.test(t)) k = 'gears';
+    var k = null, o = {}, title = null;
+    THEMES.some(function (th) { if (th[0].test(t)) { k = th[1]; if (th[2]) o.drive = th[2]; title = th[3]; return true; } return false; });
+    /* передача словами */
+    var dr = null;
+    if (/конич|90|угл|вертикал|поверн/.test(t)) dr = 'bevel';
+    else if (/червя/.test(t)) dr = 'worm';
+    else if (/промежут|холост|паразит|в ту же сторону/.test(t)) dr = 'idler';
+    else if (/двойн|две ступени|очень медлен|в 9 раз/.test(t)) dr = 'double';
+    else if (/повыша|быстр|ускор/.test(t)) dr = 'up';
+    else if (/понижа|медлен|сильн|мощн/.test(t)) dr = 'down';
+    else if (/одинаков|равн|24.{0,3}24/.test(t)) dr = 'same';
+    else if (/без передач|напрямую|прям[а-я]* привод|на оси мотора/.test(t)) dr = 'direct';
+    if (!k && (dr || /зубч|шестер|передач|редукт|механизм|стенд|gear/.test(t))) k = 'bench';
     if (!k) return null;
-    if (k === 'gears') {
-      if (/промежут|холост|паразит|в ту же сторону/.test(t)) o.ratio = 'idler';
-      else if (/повыша|быстр|ускор/.test(t)) o.ratio = 'up';
-      else if (/прям|одинаков|равн/.test(t)) o.ratio = 'same';
-      else if (/понижа|медлен|сильн/.test(t)) o.ratio = 'down';
+    if (dr) {
+      if (k === 'car') { if (dr === 'up' || dr === 'down' || dr === 'direct') o.drive = dr; else if (dr === 'double') o.drive = 'down'; }
+      else o.drive = dr;
     }
     if (/вс[а-я]*\s+(датчик|сенсор)|вс[а-я]*\s+электрон|полн[а-я]*\s+набор|обоими/.test(t)) { o.dist = o.tilt = true; }
     if (/без\s+(датчиков|сенсоров)|без\s+датчика(?!\s+(расстоян|наклон))/.test(t)) { o.dist = o.tilt = false; }
-    if (/без\s+(датчика\s+)?расстоян/.test(t)) o.dist = false; else if (/расстоян|движени|видит|глаз|близк|сигнализ|охран/.test(t)) o.dist = true;
-    if (/без\s+(датчика\s+)?наклон|без\s+пульт/.test(t)) o.tilt = false; else if (/наклон|пульт/.test(t)) o.tilt = true;
+    if (/без\s+(датчика\s+)?расстоян/.test(t)) o.dist = false; else if (/расстоян|движени|видит|глаз|близк|сигнализ|охран|рук[аиу]/.test(t)) o.dist = true;
+    if (/без\s+(датчика\s+)?наклон|без\s+пульт/.test(t)) o.tilt = false; else if (/наклон|пульт|управл/.test(t)) o.tilt = true;
+    if (title) o.title = title;
     return { kind: k, opts: o };
+  }
+  /* Что генератор понял из запроса — короткой строкой для подсказки */
+  function describe(kindId, o) {
+    var k = kind(kindId), parts = [k.name.toLowerCase()];
+    if (kindId === 'car') parts.push('привод ' + CAR_DRIVES[o.drive || 'direct'].name.toLowerCase());
+    else parts.push('передача ' + (DRIVES[o.drive] || DRIVES.down).name.toLowerCase());
+    var s = []; if (o.dist) s.push('датчик расстояния'); if (o.tilt) s.push('датчик наклона');
+    parts.push(s.length ? s.join(' и ') : 'без датчиков');
+    return parts.join(', ');
   }
 
   /* Модель → плоский список деталей с номерами шагов, плюс «длинные» шаги режутся на части */
   function build(kindId, opts) {
+    var nk = normalize(kindId, opts), o = {};
+    kindId = nk.kind; opts = nk.opts;
     var k = kind(kindId) || KINDS[0];
-    var o = {};
     Object.keys(k.def).forEach(function (key) { o[key] = k.def[key]; });
     Object.keys(opts || {}).forEach(function (key) { o[key] = opts[key]; });
     var m = k.make(o);
@@ -242,5 +351,5 @@ var MODELS = (function () {
     return steps;
   }
 
-  return { KINDS: KINDS, kind: kind, has: has, checkSet: checkSet, SET: SET, devices: devices, build: build, parseRequest: parseRequest, autoSteps: autoSteps, name: name, PALETTE: PALETTE, P: P };
+  return { KINDS: KINDS, kind: kind, has: has, describe: describe, normalize: normalize, checkSet: checkSet, SET: SET, devices: devices, build: build, parseRequest: parseRequest, autoSteps: autoSteps, name: name, PALETTE: PALETTE, P: P };
 })();
