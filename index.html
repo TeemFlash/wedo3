@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<html lang="ru">
+<html lang="ru" class="scroll">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>WeDo 3.0</title>
-<meta name="claude:search" content="Детская среда программирования для робота-конструктора WeDo 2.0. Ребёнок собирает программу из крупных цветных блоков-кирпичиков в строку слева направо и запускает её на роботе по Bluetooth или во встроенном симуляторе с мотором, лампой и датчиками. Похоже на ScratchJr и визуальные блочные редакторы для младших школьников.">
+<meta name="claude:search" content="Детская среда программирования для робота-конструктора WeDo 2.0. Главное меню: собрать программу из блоков, генератор инструкций сборки моделей с 3D-деталями и PDF, готовые инструкции и настройки.">
 <meta name="color-scheme" content="light">
 <meta name="theme-color" content="#2f6fde">
 <link rel="manifest" href="manifest.webmanifest">
@@ -15,45 +15,27 @@
 <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;800;900&display=swap" rel="stylesheet">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22%3E%3Crect x=%222%22 y=%226%22 width=%2220%22 height=%2216%22 rx=%223%22 fill=%22%232f6fde%22/%3E%3Crect x=%225%22 y=%223%22 width=%225%22 height=%224%22 rx=%221%22 fill=%22%232f6fde%22/%3E%3Crect x=%2214%22 y=%223%22 width=%225%22 height=%224%22 rx=%221%22 fill=%22%232f6fde%22/%3E%3C/svg%3E">
 <link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="css/home.css">
 </head>
-<body>
-<div class="app" id="app">
-  <header class="top">
-    <div class="top-left">
-      <button class="tbtn" id="btnMenu" aria-label="Мои программы и примеры"></button>
-      <button class="tbtn install" id="btnInstall" hidden aria-label="Установить приложение"></button>
-      <button class="tbtn" id="btnRemote" aria-label="Пульт: управлять роботом без программы"></button>
-      <a class="tbtn" id="btnBuild" href="build.html" aria-label="Инструкции сборки моделей"></a>
-      <div class="levels" id="levels" role="radiogroup" aria-label="Уровень"></div>
-    </div>
-    <div class="top-mid">
-      <button class="tbtn" id="btnUndo" aria-label="Отменить"></button>
-    </div>
-    <div class="top-right">
-      <button class="go" id="btnStart" aria-label="Старт"></button>
-      <button class="halt" id="btnStop" aria-label="Стоп"></button>
-    </div>
-  </header>
-
-  <main class="program" id="program" aria-label="Программа"></main>
-
-  <section class="palette" id="palette" aria-label="Блоки">
-    <nav class="cats" id="cats"></nav>
-    <div class="shelf" id="shelf"></div>
-    <div class="trash" id="trash" aria-hidden="true"></div>
-  </section>
-
-  <aside class="hubpanel" id="hubpanel" aria-label="Хаб"></aside>
-</div>
-
-<div class="sheet-wrap" id="sheetWrap" hidden>
-  <div class="sheet" id="sheet" role="dialog" aria-modal="true"></div>
-</div>
-<div class="toast" id="toast" role="status" aria-live="polite"></div>
-
+<body class="home-page">
+<main class="home">
+  <div class="home-brand">
+    <span class="home-logo" aria-hidden="true"><i></i><i></i></span>
+    <h1>WeDo 3.0</h1>
+  </div>
+  <nav class="home-menu" aria-label="Главное меню">
+    <a class="hm go-code" href="code.html" data-icon="blocks"><span class="hm-ico"></span><b>Собирать</b><small>Программа из блоков для робота</small></a>
+    <a class="hm go-gen" href="build.html" data-icon="wand"><span class="hm-ico"></span><b>Генератор</b><small>Придумай модель и получи инструкцию</small></a>
+    <a class="hm go-ins" href="instructions.html" data-icon="book"><span class="hm-ico"></span><b>Инструкции</b><small>Готовые и мои, по шагам и в PDF</small></a>
+    <a class="hm go-set" href="settings.html" data-icon="sliders"><span class="hm-ico"></span><b>Настройки</b><small>Уровень, PDF, имя автора</small></a>
+  </nav>
+</main>
 <script src="js/blocks.js"></script>
-<script src="js/hub.js"></script>
-<script src="js/engine.js"></script>
-<script src="js/ui.js"></script>
+<script>
+  document.querySelectorAll('[data-icon]').forEach(function (a) { a.querySelector('.hm-ico').innerHTML = W.icon(a.dataset.icon, 56); });
+  if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+    window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () { /* без офлайна */ }); });
+  }
+</script>
 </body>
 </html>

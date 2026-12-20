@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ru">
+<html lang="ru" class="scroll">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -12,16 +12,18 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;800;900&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="css/home.css">
 <link rel="stylesheet" href="css/build.css">
 </head>
 <body class="build-page">
 <div class="bapp">
   <header class="top">
     <div class="top-left">
-      <a class="tbtn" href="./" id="btnBack" aria-label="Назад к программе"></a>
+      <a class="tbtn" href="./" id="btnBack" aria-label="Главное меню"></a>
       <h1 class="btitle">Инструкции сборки</h1>
     </div>
     <div class="top-right">
+      <button class="tbtn" id="btnSave" disabled aria-label="Сохранить в мои инструкции"></button>
       <button class="tbtn pdf" id="btnPdf" disabled></button>
     </div>
   </header>
@@ -55,6 +57,7 @@
 <script src="js/ldraw.js"></script>
 <script src="js/models.js"></script>
 <script src="js/pdf.js"></script>
+<script src="js/book.js"></script>
 <script src="js/build.js"></script>
 </body>
 </html>

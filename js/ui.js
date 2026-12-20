@@ -15,8 +15,9 @@
         S.rows = d.rows.filter(function (r) { return r.blocks && r.blocks.length && W.BLOCKS[r.blocks[0].type]; });
         S.rows.forEach(function (r) { r.blocks = r.blocks.filter(function (b) { return W.BLOCKS[b.type]; }); });
         if (!S.rows.length) S.rows = [W.makeRow()];
-        S.level = d.level || 1;
       }
+      /* уровень могли поменять в настройках, даже если программы ещё нет */
+      if (d && d.level) S.level = d.level;
     } catch (e) { /* начинаем с чистого листа */ }
   }
   function save() {
@@ -631,7 +632,7 @@
     load();
     $('#btnMenu').innerHTML = W.icon('folder', 28);
     $('#btnRemote').innerHTML = W.icon('pad', 30) + '<span>Пульт</span>';
-    $('#btnBuild').innerHTML = W.icon('brick', 30) + '<span>Собрать</span>';
+    $('#btnHome').innerHTML = W.icon('home', 28);
     $('#btnUndo').innerHTML = W.icon('undo', 28) + '<span>Отменить</span>';
     $('#btnStart').innerHTML = W.icon('play', 40);
     $('#btnStop').innerHTML = W.icon('stop', 34);

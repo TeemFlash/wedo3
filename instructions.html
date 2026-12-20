@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="ru" class="scroll">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Инструкции — WeDo 3.0</title>
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#2f6fde">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="css/home.css">
+</head>
+<body class="sub-page">
+<div class="sub">
+  <header class="top">
+    <div class="top-left">
+      <a class="tbtn" href="./" id="btnBack" aria-label="Главное меню"></a>
+      <h1 class="sub-title">Инструкции</h1>
+    </div>
+    <div class="top-right">
+      <a class="tbtn" href="build.html" id="btnGen"></a>
+    </div>
+  </header>
+  <div class="sub-body">
+    <section class="sec">
+      <h2>Мои инструкции</h2>
+      <p class="lead">Сюда попадает всё, что ты скачал в PDF или сохранил в генераторе.</p>
+      <div class="cards" id="mine"></div>
+    </section>
+    <section class="sec">
+      <h2>Готовые модели</h2>
+      <p class="lead">Нажми на модель, чтобы собирать её по шагам или скачать PDF.</p>
+      <div class="cards" id="ready"></div>
+    </section>
+  </div>
+</div>
+
+<div class="viewer" id="viewer" hidden role="dialog" aria-modal="true" aria-labelledby="vTitle">
+  <div class="v-top">
+    <button type="button" class="tbtn" id="vClose" aria-label="Закрыть"></button>
+    <h2 class="sub-title" id="vTitle"></h2>
+    <a class="tbtn" id="vEdit" href="build.html"></a>
+    <button type="button" class="tbtn pdf" id="vPdf" disabled></button>
+  </div>
+  <div class="v-stage" id="vStage"><span class="v-status" id="vStatus"></span><canvas id="vCanvas" width="1754" height="1240" hidden></canvas></div>
+  <div class="v-nav">
+    <button type="button" class="v-btn" id="vPrev" aria-label="Назад"></button>
+    <span class="v-count" id="vCount"></span>
+    <button type="button" class="v-btn next" id="vNext" aria-label="Дальше"></button>
+  </div>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script src="js/blocks.js"></script>
+<script src="js/ldraw.js"></script>
+<script src="js/models.js"></script>
+<script src="js/pdf.js"></script>
+<script src="js/book.js"></script>
+<script src="js/instructions.js"></script>
+</body>
+</html>

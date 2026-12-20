@@ -1,5 +1,6 @@
 /* WeDo 3.0 — страница генератора инструкций */
 .build-page { overflow: hidden; }
+html.scroll body.build-page { height: 100%; overflow: hidden; }
 .bapp {
   height: 100dvh;
   display: grid;
@@ -63,7 +64,7 @@ a.tbtn { text-decoration: none; color: inherit; }
 
 @media (max-width: 900px) {
   .bapp { grid-template-columns: 1fr; grid-template-rows: 80px auto minmax(0, 1fr); grid-template-areas: "top" "side" "main"; height: auto; min-height: 100dvh; }
-  .build-page { overflow: auto; }
+  html.scroll body.build-page { overflow: auto; height: auto; }
   .bside { border-right: 0; border-bottom: 2px solid var(--line); overflow: visible; }
   .bmain { overflow: visible; }
   .btitle { font-size: 20px; }
