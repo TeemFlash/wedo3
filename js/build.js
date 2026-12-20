@@ -7,11 +7,12 @@
     car: '<rect x="3" y="9" width="18" height="6" rx="2"/><path d="M6 9l2-4h8l2 4"/><circle cx="7.5" cy="17" r="2.2"/><circle cx="16.5" cy="17" r="2.2"/>',
     bench: '<circle cx="8" cy="12" r="4"/><circle cx="17" cy="12" r="3"/><path d="M8 6v2M8 16v2M2 12h2M12 12h1M17 7.5v1.5M17 15v1.5M21.5 12H20"/>',
     worm: '<path d="M3 16h12"/><path d="M5 13l2 6M8 13l2 6M11 13l2 6"/><circle cx="17" cy="8" r="4"/><path d="M17 2v2M21 8h2M13 8h-2"/>',
-    file: '<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/>'
+    file: '<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/>',
+    ai: '<path d="M12 3l2.2 5.8L20 11l-5.8 2.2L12 19l-2.2-5.8L4 11l5.8-2.2z"/><path d="M19 3v4M17 5h4"/>'
   };
   function kicon(n, s) { return '<svg class="ico" width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + KIND_ICON[n] + '</svg>'; }
 
-  var S = { kind: 'bench', opts: {}, imported: null, pages: [], title: '', token: 0, busy: false };
+  var S = { kind: 'bench', opts: {}, imported: null, ai: null, pages: [], title: '', token: 0, busy: false };
 
   function toast(t, ms) {
     var el = $('#toast'); el.textContent = t; el.classList.add('on');
@@ -21,9 +22,10 @@
   /* ---------- Левая панель ---------- */
   function renderKinds() {
     var html = MODELS.KINDS.map(function (k) {
-      var on = !S.imported && S.kind === k.id;
+      var on = !S.imported && !S.ai && S.kind === k.id;
       return '<button type="button" class="kind' + (on ? ' on' : '') + '" role="radio" aria-checked="' + on + '" data-kind="' + k.id + '">' + kicon(k.id, 34) + '<span>' + k.name + '</span></button>';
     }).join('');
+    if (S.ai) html += '<button type="button" class="kind on" role="radio" aria-checked="true">' + kicon('ai', 34) + '<span>От Claude</span></button>';
     if (S.imported) html += '<button type="button" class="kind on" role="radio" aria-checked="true">' + kicon('file', 34) + '<span>Своя модель</span></button>';
     $('#kinds').innerHTML = html;
   }
@@ -34,6 +36,14 @@
     return o;
   }
   function renderOpts() {
+    if (S.ai) {
+      var a = S.ai, info = a.check || {};
+      $('#bopts').innerHTML = '<div class="bopt"><span class="bopt-l">Запрос</span><p class="bfile">' + esc(a.request) + '</p></div>' +
+        '<div class="bopt"><span class="bopt-l">Как работает</span><p class="bfile">' + esc(a.model.how || '') + '</p></div>' +
+        (info.errors && info.errors.length ? '<p class="bwarn">Claude не успел исправить всё: ' + esc(info.errors.slice(0, 3).join(' ')) + '</p>' : '') +
+        '<div class="bchips"><button type="button" class="bchip" id="aiAgain">' + kicon('ai', 20) + ' Другой вариант</button></div>';
+      return;
+    }
     if (S.imported) {
       $('#bopts').innerHTML = '<div class="bopt"><span class="bopt-l">Файл</span><p class="bfile">' + esc(S.imported.name) + ' · ' + S.imported.items.length + ' деталей</p></div>';
       return;
@@ -66,7 +76,7 @@
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
 
   /* ---------- Генерация ---------- */
-  function src() { return S.imported ? { ldr: S.imported.ldr, name: S.imported.name } : { kind: S.kind, opts: curOpts() }; }
+  function src() { return S.ai ? { ai: S.ai.model } : S.imported ? { ldr: S.imported.ldr, name: S.imported.name } : { kind: S.kind, opts: curOpts() }; }
   function setStatus(t, busy) {
     $('#bstatus').innerHTML = t ? '<span class="bspin' + (busy ? ' on' : '') + '"></span>' + esc(t) : '';
   }
@@ -132,7 +142,7 @@
       f.text().then(function (txt) {
         var m = LD.parseModel(txt);
         if (!m.items.length) throw new Error('empty');
-        S.imported = { name: f.name, ldr: txt, items: m.items };
+        S.imported = { name: f.name, ldr: txt, items: m.items }; S.ai = null;
         renderKinds(); renderOpts(); generate();
         toast('Модель открыта. Детали, которых нет в наборе, загрузятся из библиотеки LDraw', 4000);
       }).catch(function () { toast('Это не похоже на файл LDraw (.ldr или .mpd)', 3500); });
@@ -144,12 +154,44 @@
   function pick(a) { return a[Math.floor(Math.random() * a.length)]; }
   function randomModel() {
     var k = pick(MODELS.KINDS);
-    S.imported = null; S.kind = k.id; S.opts = {};
+    S.imported = null; S.ai = null; S.kind = k.id; S.opts = {};
     k.opts.forEach(function (op) {
       if (op.type === 'toggles') op.items.forEach(function (it) { S.opts[it[0]] = Math.random() < 0.6; });
       else S.opts[op.key] = op.type === 'color' ? pick(MODELS.PALETTE) : pick(op.items)[0];
     });
     renderKinds(); renderOpts(); generate();
+  }
+
+  /* ---------- Claude собирает модель ---------- */
+  var aiCtl = null;
+  function askClaude(text) {
+    if (aiCtl) aiCtl.abort();
+    var ctl = aiCtl = new AbortController(), token = ++S.token;
+    S.pages = []; $('#btnPdf').disabled = true; $('#btnSave').disabled = true; $('#pages').innerHTML = '';
+    $('.ask-go').disabled = true;
+    $('#askHint').innerHTML = 'Claude собирает «' + esc(text) + '». Это займёт пару минут. <button type="button" class="linkbtn" id="aiStop">Остановить</button>';
+    $('#askHint').classList.remove('warn');
+    var done = function () { if (aiCtl === ctl) aiCtl = null; $('.ask-go').disabled = false; };
+    AI.generate(text, { signal: ctl.signal, onStatus: function (t) { if (token === S.token) setStatus(t, true); } }).then(function (r) {
+      done(); if (token !== S.token) return;
+      S.ai = { model: r.model, check: r.check, request: text }; S.imported = null;
+      $('#askHint').textContent = 'Claude собрал модель' + (r.rounds > 1 ? ' с ' + r.rounds + '-й попытки' : '') + ' и она прошла проверку сайта.';
+      renderKinds(); renderOpts(); generate();
+    }, function (e) {
+      done(); if (token !== S.token) return;
+      if (e && e.best) {
+        S.ai = { model: e.best.model, check: e.best.check, request: text }; S.imported = null;
+        $('#askHint').textContent = e.message + ' Показываю лучший вариант — проверь его перед сборкой.';
+        $('#askHint').classList.add('warn');
+        renderKinds(); renderOpts(); generate(); return;
+      }
+      setStatus('', false);
+      $('#askHint').textContent = (e && e.message) || String(e); $('#askHint').classList.add('warn');
+    });
+  }
+  function askHint() {
+    return AI.hasKey() ? 'Напиши, что собрать, — Claude придумает модель из набора WeDo 2.0 и инструкцию к ней.' :
+      'Напиши словами или выбери модель ниже. Чтобы Claude собирал любые модели, добавь ключ в <a href="settings.html">Настройках</a>.';
   }
 
   /* смена передачи меняет механизм — название из запроса больше не подходит */
@@ -171,25 +213,30 @@
       S.kind = nk.kind; S.opts = nk.opts;
     }
     renderKinds(); renderOpts();
+    $('#askHint').innerHTML = askHint();
+    if (AI.hasKey()) $('#askText').placeholder = 'например: мельница, которая крутится от руки над датчиком';
+    $('#askHint').addEventListener('click', function (e) { if (e.target.id === 'aiStop' && aiCtl) { aiCtl.abort(); S.token++; aiCtl = null; $('.ask-go').disabled = false; setStatus('', false); $('#askHint').textContent = 'Остановлено.'; } });
 
     $('#ask').addEventListener('submit', function (e) {
       e.preventDefault();
       var t = $('#askText').value.trim(); if (!t) return;
+      if (AI.hasKey()) { askClaude(t); if (document.activeElement) document.activeElement.blur(); return; }
       var r = MODELS.parseRequest(t);
       if (!r) { $('#askHint').textContent = 'Не понял, что собрать. Попробуй: «карусель», «кран», «вентилятор», «трактор», «двойная понижающая передача». Или открой свою модель из файла.'; $('#askHint').classList.add('warn'); return; }
       $('#askHint').textContent = 'Собираю' + (r.opts.title ? ' «' + r.opts.title + '»' : '') + ': ' + MODELS.describe(r.kind, MODELS.build(r.kind, r.opts).opts) + '. Можно поменять ниже.';
       $('#askHint').classList.remove('warn');
-      S.imported = null; S.kind = r.kind; S.opts = r.opts;
+      S.imported = null; S.ai = null; S.kind = r.kind; S.opts = r.opts;
       renderKinds(); renderOpts(); generate();
       if (document.activeElement) document.activeElement.blur();
     });
     $('#kinds').addEventListener('click', function (e) {
       var b = e.target.closest('[data-kind]'); if (!b) return;
-      if (b.dataset.kind === S.kind && !S.imported) return;
-      S.imported = null; S.kind = b.dataset.kind; S.opts = {};
+      if (b.dataset.kind === S.kind && !S.imported && !S.ai) return;
+      S.imported = null; S.ai = null; S.kind = b.dataset.kind; S.opts = {};
       renderKinds(); renderOpts(); generate();
     });
     $('#bopts').addEventListener('click', function (e) {
+      if (e.target.closest('#aiAgain') && S.ai) { askClaude(S.ai.request + ' (другой вариант, не такой, как раньше)'); return; }
       var tg = e.target.closest('[data-toggle]');
       if (e.target.closest('[data-key]') && b0(e)) delete S.opts.title;
       if (tg) { var key = tg.dataset.toggle; S.opts[key] = !curOpts()[key]; renderOpts(); regen(); return; }

@@ -73,3 +73,7 @@ a.tbtn { text-decoration: none; color: inherit; }
 @media (max-width: 520px) {
   .btitle { display: none; }
 }
+.linkbtn { display: inline; padding: 0; background: none; border: 0; font: inherit; font-weight: 800; color: inherit; text-decoration: underline; cursor: pointer; }
+.ask-hint a { color: inherit; font-weight: 800; }
+.bchip .ico { vertical-align: -4px; }
+#aiAgain { display: inline-flex; align-items: center; gap: 8px; }

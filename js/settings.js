@@ -26,6 +26,7 @@
         row('Качество PDF', 'Высокое — картинки чётче, но файл больше', seg('quality', [['normal', 'Обычное'], ['high', 'Высокое']], s.quality)) +
         row('Имя автора', 'Пишется на обложке инструкции', '<input type="text" id="author" maxlength="40" placeholder="Например, Тимур" value="' + esc(s.author) + '">') +
       '</div></section>' +
+      aiSection() +
       '<section class="sec"><h2>Данные на этом устройстве</h2><div class="set-list">' +
         row('Мои инструкции', n ? 'Сохранено: ' + n : 'Пока пусто', '<button type="button" class="danger" data-danger="mine"' + (n ? '' : ' disabled') + '>Удалить все</button>') +
         row('Программа', 'Начать программу с чистого листа', '<button type="button" class="danger" data-danger="prog">Очистить</button>') +
@@ -34,6 +35,27 @@
         '3D-модели деталей взяты из <a href="https://library.ldraw.org" target="_blank" rel="noopener">библиотеки LDraw</a> по лицензии ' +
         '<a href="https://creativecommons.org/licenses/by/2.0/" target="_blank" rel="noopener">CC BY 2.0</a>, <a href="parts/CREDITS.txt" target="_blank">авторы деталей</a>. ' +
         'LEGO и WeDo — товарные знаки LEGO Group, которая не связана с этим приложением.</p></section>';
+  }
+  /* Claude собирает модели в генераторе инструкций. Ключ хранится только на этом устройстве. */
+  function aiSection() {
+    var a = AI.settings();
+    return '<section class="sec"><h2>Claude в генераторе инструкций</h2><div class="set-list">' +
+      row('Ключ Claude API', a.key ? 'Ключ сохранён на этом устройстве' : 'С ключом Claude сам придумывает модель по любому запросу',
+        '<span class="keyrow"><input type="password" id="aiKey" autocomplete="off" spellcheck="false" placeholder="sk-ant-…" value="' + esc(a.key) + '">' +
+        '<button type="button" class="chk" id="aiCheck"' + (a.key ? '' : ' disabled') + '>Проверить</button></span>') +
+      row('Старание', 'Дольше думает — меньше ошибок, но дороже', seg('aiEffort', [['medium', 'Быстро'], ['high', 'Хорошо'], ['xhigh', 'Лучше всего']], a.effort)) +
+      '</div><p class="about">Ключ создаётся на <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener">console.anthropic.com</a>. ' +
+      'Он хранится только в этом браузере и отправляется только в Anthropic. Каждая модель оплачивается с баланса ключа: примерно от 20 центов до 2 долларов, ' +
+      'дороже, если Claude долго исправляет ошибки. Без ключа генератор собирает модели из готовых узлов.</p></section>';
+  }
+  function checkKey() {
+    var b = $('#aiCheck'); b.disabled = true; b.textContent = 'Проверяю…';
+    import(new URL('js/vendor/anthropic.mjs', document.baseURI).href).then(function (m) {
+      var client = new m.default({ apiKey: AI.settings().key, dangerouslyAllowBrowser: true, maxRetries: 0 });
+      return client.models.retrieve(AI.MODEL);
+    }).then(function () { toast('Ключ работает', 2500); }, function (e) {
+      toast(e && e.status === 401 ? 'Ключ не подошёл' : e && e.status === 404 ? 'Ключу недоступна модель Claude Opus 5.5' : 'Не получилось проверить: ' + ((e && e.message) || e), 4000);
+    }).then(function () { b.disabled = false; b.textContent = 'Проверить'; });
   }
   var armed = null;
   function init() {
@@ -46,9 +68,11 @@
         if (key === 'level') {
           var p = prog(); p.level = val; if (!p.rows) p.rows = [];
           try { localStorage.setItem(PROG, JSON.stringify(p)); } catch (x) { /* нет места */ }
-        } else { var s = BOOK.settings(); s[key] = val; BOOK.saveSettings(s); }
+        } else if (key === 'aiEffort') { var a = AI.settings(); a.effort = val; AI.saveSettings(a); }
+        else { var s = BOOK.settings(); s[key] = val; BOOK.saveSettings(s); }
         render(); toast('Сохранено'); return;
       }
+      if (e.target.closest('#aiCheck')) { checkKey(); return; }
       var d = e.target.closest('[data-danger]');
       if (d) {
         /* опасная кнопка срабатывает со второго нажатия */
@@ -63,7 +87,14 @@
         render();
       }
     });
+    $('#set').addEventListener('change', function (e) {
+      if (e.target.id !== 'aiKey') return;
+      var a = AI.settings(), had = !!a.key; a.key = e.target.value.trim(); AI.saveSettings(a);
+      if (!!a.key !== had) render();
+      toast(a.key ? 'Ключ сохранён на этом устройстве' : 'Ключ удалён');
+    });
     $('#set').addEventListener('input', function (e) {
+      if (e.target.id === 'aiKey') { var c = $('#aiCheck'); if (c) c.disabled = !e.target.value.trim(); }
       if (e.target.id !== 'author') return;
       var s = BOOK.settings(); s.author = e.target.value.trim(); BOOK.saveSettings(s);
     });

@@ -27,14 +27,14 @@ var BOOK = (function () {
     return list;
   }
   function saveMine(list) { try { localStorage.setItem(MKEY, JSON.stringify(list)); return true; } catch (e) { return false; } }
-  /* src: { kind, opts } или { ldr, name } */
+  /* src: { kind, opts }, { ldr, name } или { ai: модель от Claude } */
   function remember(src, title) {
     var list = mine();
-    var key = JSON.stringify(src.ldr ? { ldr: src.ldr.length + ':' + src.name } : { k: src.kind, o: src.opts });
+    var key = JSON.stringify(src.ldr ? { ldr: src.ldr.length + ':' + src.name } : src.ai ? { ai: title + ':' + JSON.stringify(src.ai.parts).length } : { k: src.kind, o: src.opts });
     list = list.filter(function (x) { return x.key !== key; });
     list.unshift({ key: key, title: title, src: src, at: Date.now() });
     if (list.length > 30) list.length = 30;
-    if (!saveMine(list) && src.ldr) { list.shift(); saveMine(list); return false; }
+    if (!saveMine(list) && (src.ldr || src.ai)) { list.shift(); saveMine(list); return false; }
     return true;
   }
   function forget(key) { saveMine(mine().filter(function (x) { return x.key !== key; })); }
@@ -42,6 +42,7 @@ var BOOK = (function () {
   /* ---------- Модель из описания ---------- */
   function modelFrom(src, parts) {
     if (src.kind) return MODELS.build(src.kind, src.opts);
+    if (src.ai) return KIT.toBook(src.ai);
     var im = LD.parseModel(src.ldr), steps;
     if (im.hasSteps) {
       var by = {};
@@ -142,7 +143,7 @@ var BOOK = (function () {
     for (var s = 0; s < groups.length; s += per) {
       var p = page(), g = p.g;
       font(g, 64, 900); g.fillStyle = INK; g.fillText('Детали', 70, 130);
-      font(g, 28, 700); g.fillStyle = INK2; g.fillText(model.kind ? 'Все детали — из набора LEGO WeDo 2.0 (45300). Найди их перед началом.' : 'Найди их перед тем, как начать.', 330, 128);
+      font(g, 28, 700); g.fillStyle = INK2; g.fillText(model.kind || model.ai ? 'Все детали — из набора LEGO WeDo 2.0 (45300). Найди их перед началом.' : 'Найди их перед тем, как начать.', 330, 128);
       groups.slice(s, s + per).forEach(function (gr, i) {
         var cx = 70 + (i % cols) * 272, cy = 180 + Math.floor(i / cols) * 245;
         rr(g, cx, cy, 252, 225, 24); g.fillStyle = PLATE; g.fill();
@@ -216,7 +217,7 @@ var BOOK = (function () {
   function make(src, opts) {
     opts = opts || {};
     var set = settings();
-    var pre = src.kind ? modelFrom(src) : null;
+    var pre = src.kind || src.ai ? modelFrom(src) : null;
     var ids = pre ? [].concat.apply([], pre.steps.map(function (s) { return s.parts.map(function (p) { return p.id; }); })) :
       LD.parseModel(src.ldr).items.map(function (i) { return i.id; });
     var parts, model, all, missing = {};
@@ -261,7 +262,7 @@ var BOOK = (function () {
 
   /* Обложка поменьше — для карточек в списке инструкций */
   function preview(src, w, h) {
-    var pre = src.kind ? modelFrom(src) : null;
+    var pre = src.kind || src.ai ? modelFrom(src) : null;
     var ids = pre ? [].concat.apply([], pre.steps.map(function (s) { return s.parts.map(function (p) { return p.id; }); })) :
       LD.parseModel(src.ldr).items.map(function (i) { return i.id; });
     return LD.loadAll(ids).then(function (P) {

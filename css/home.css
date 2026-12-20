@@ -76,11 +76,15 @@ a.tbtn { text-decoration: none; color: inherit; }
 .set-row .lbl { flex: 1; min-width: 200px; }
 .set-row .lbl b { display: block; font-size: 18px; font-weight: 900; }
 .set-row .lbl span { color: var(--ink-2); font-weight: 700; font-size: 15px; }
+.keyrow { display: flex; gap: 8px; flex-wrap: wrap; width: min(440px, 100%); }
+.keyrow input { flex: 1; min-width: 180px; }
+.keyrow .chk { min-height: 54px; padding: 0 18px; border-radius: 14px; background: var(--plate); font-weight: 800; font-size: 16px; }
+.keyrow .chk:disabled { opacity: .5; }
 .seg { display: flex; gap: 6px; background: var(--plate); padding: 5px; border-radius: 16px; flex-wrap: wrap; }
 .seg button { min-height: 50px; padding: 0 16px; border-radius: 12px; font-weight: 800; font-size: 16px; }
 .seg button.on { background: var(--ink); color: #fff; }
-.set-row input[type=text] { height: 54px; border-radius: 14px; border: 2px solid var(--line); background: var(--plate); padding: 0 14px; font: inherit; font-weight: 700; font-size: 17px; color: var(--ink); width: min(320px, 100%); }
-.set-row input[type=text]:focus { outline: none; border-color: var(--ink); background: #fff; }
+.set-row input[type=text], .set-row input[type=password] { height: 54px; border-radius: 14px; border: 2px solid var(--line); background: var(--plate); padding: 0 14px; font: inherit; font-weight: 700; font-size: 17px; color: var(--ink); width: min(320px, 100%); }
+.set-row input[type=text]:focus, .set-row input[type=password]:focus { outline: none; border-color: var(--ink); background: #fff; }
 .danger { min-height: 54px; padding: 0 18px; border-radius: 14px; background: var(--plate); color: var(--halt); font-weight: 900; font-size: 16px; }
 .danger.armed { background: var(--halt); color: #fff; }
 .about { color: var(--ink-2); font-weight: 700; line-height: 1.5; }
