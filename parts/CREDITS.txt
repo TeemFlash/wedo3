@@ -122,8 +122,8 @@ which does not sponsor, authorize or endorse this application.
 32526  Technic Beam  3 x  5 Bent 90
     Авторы: Donald Sutter [technog]; Guy Vivan [guyvivan]; James Jessiman; Jonathan P. Brown; Mark Kennedy [mkennedy]; Orion Pobursky [OrionP]; Steffen [Steffen]; Tim Gould [timgould]
     Лицензия: Redistributable under CCAL version 2.0 : see CAreadme.txt
-19071  Electric Power Functions 2.0 Hub
-    Авторы: Andy Westrate [westrate]; Chris Dee [cwdee]; Donald Sutter [technog]; Guy Vivan [guyvivan]; J.C. Tchang [tchang]; James Jessiman; Marc Klein [marckl]; Mark Kennedy [mkennedy]; Max Martin Richter [MMR1988]; Niels Karsdorp [nielsk]; Philippe Hurbain [Philo]; Steffen [Steffen]; Tim Gould [timgould]; Tony Hafner [hafhead]; Tore Eriksson [Tore_Eriksson]
+19071c01  Electric Power Functions 2.0 Hub with Battery Box
+    Авторы: Andy Westrate [westrate]; Chris Dee [cwdee]; Donald Sutter [technog]; Guy Vivan [guyvivan]; J.C. Tchang [tchang]; James Jessiman; John Riley [jriley]; Marc Klein [marckl]; Mark Kennedy [mkennedy]; Max Martin Richter [MMR1988]; Niels Karsdorp [nielsk]; Philippe Hurbain [Philo]; Steffen [Steffen]; Sylvain Sauvage [SLS]; Taylor Bangs [DoomTay]; Tim Gould [timgould]; Tony Hafner [hafhead]; Tore Eriksson [Tore_Eriksson]; William Howard [WilliamH]
     Лицензия: Redistributable under CCAL version 2.0 : see CAreadme.txt
 21980  Electric Power Functions 2.0 Medium Motor
     Авторы: Alex Taylor [anathema]; Andy Westrate [westrate]; Chris Dee [cwdee]; Donald Sutter [technog]; Guy Vivan [guyvivan]; J.C. Tchang [tchang]; James Jessiman; Magnus Forsberg [MagFors]; Mark Kennedy [mkennedy]; Max Martin Richter [MMR1988]; Niels Bugge [SirBugge]; Niels Karsdorp [nielsk]; Philippe Hurbain [Philo]; Steffen [Steffen]; Steve Bliss [sbliss]; Taylor Bangs [DoomTay]; Tim Gould [timgould]; Tony Hafner [hafhead]; [PTadmin]
