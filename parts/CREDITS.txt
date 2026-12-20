@@ -5,98 +5,32 @@ https://github.com/gkjohnson/ldraw-parts-library (январь 2023).
 LDraw(TM) is a trademark of the Estate of James Jessiman. LEGO(R) is a trademark of the LEGO Group,
 which does not sponsor, authorize or endorse this application.
 
-19071  Electric Power Functions 2.0 Hub
-    Авторы: Andy Westrate [westrate]; Chris Dee [cwdee]; Donald Sutter [technog]; Guy Vivan [guyvivan]; J.C. Tchang [tchang]; James Jessiman; Marc Klein [marckl]; Mark Kennedy [mkennedy]; Max Martin Richter [MMR1988]; Niels Karsdorp [nielsk]; Philippe Hurbain [Philo]; Steffen [Steffen]; Tim Gould [timgould]; Tony Hafner [hafhead]; Tore Eriksson [Tore_Eriksson]
-    Лицензия: Redistributable under CCAL version 2.0 : see CAreadme.txt
-21980  Electric Power Functions 2.0 Medium Motor
-    Авторы: Alex Taylor [anathema]; Andy Westrate [westrate]; Chris Dee [cwdee]; Donald Sutter [technog]; Guy Vivan [guyvivan]; J.C. Tchang [tchang]; James Jessiman; Magnus Forsberg [MagFors]; Mark Kennedy [mkennedy]; Max Martin Richter [MMR1988]; Niels Bugge [SirBugge]; Niels Karsdorp [nielsk]; Philippe Hurbain [Philo]; Steffen [Steffen]; Steve Bliss [sbliss]; Taylor Bangs [DoomTay]; Tim Gould [timgould]; Tony Hafner [hafhead]; [PTadmin]
-    Лицензия: Redistributable under CCAL version 2.0 : see CAreadme.txt
-20841  Electric Power Functions 2.0 Tilt Sensor
-    Авторы: Chris Dee [cwdee]; Donald Sutter [technog]; James Jessiman; Manfred Moolhuysen; Mark Kennedy [mkennedy]; Niels Karsdorp [nielsk]; Philippe Hurbain [Philo]; Steffen [Steffen]; Tony Hafner [hafhead]; Tore Eriksson [Tore_Eriksson]
-    Лицензия: Redistributable under CCAL version 2.0 : see CAreadme.txt
-20844  Electric Power Functions 2.0 IR Distance Sensor
-    Авторы: Alex Taylor [anathema]; Chris Dee [cwdee]; Derrick Chiu [LordAdmiral]; Donald Sutter [technog]; Guy Vivan [guyvivan]; James Jessiman; Magnus Forsberg [MagFors]; Manfred Moolhuysen; Marc Klein [marckl]; Mark Kennedy [mkennedy]; Niels Karsdorp [nielsk]; Philippe Hurbain [Philo]; Steffen [Steffen]; Tony Hafner [hafhead]; Tore Eriksson [Tore_Eriksson]
-    Лицензия: Redistributable under CCAL version 2.0 : see CAreadme.txt
-3702  Technic Brick  1 x  8 with Holes
+3700  Technic Brick  1 x  2 with Hole
     Авторы: Donald Sutter [technog]; Guy Vivan [guyvivan]; James Jessiman; Niels Karsdorp [nielsk]; Philippe Hurbain [Philo]; Steffen [Steffen]
     Лицензия: Redistributable under CCAL version 2.0 : see CAreadme.txt
 3701  Technic Brick  1 x  4 with Holes
     Авторы: Donald Sutter [technog]; Guy Vivan [guyvivan]; James Jessiman; Niels Karsdorp [nielsk]; Philippe Hurbain [Philo]; Steffen [Steffen]
     Лицензия: Redistributable under CCAL version 2.0 : see CAreadme.txt
-3894  Technic Brick  1 x  6 with Holes
-    Авторы: Donald Sutter [technog]; Guy Vivan [guyvivan]; James Jessiman; Niels Karsdorp [nielsk]; Philippe Hurbain [Philo]; Steffen [Steffen]
-    Лицензия: Redistributable under CCAL version 2.0 : see CAreadme.txt
-3700  Technic Brick  1 x  2 with Hole
+3702  Technic Brick  1 x  8 with Holes
     Авторы: Donald Sutter [technog]; Guy Vivan [guyvivan]; James Jessiman; Niels Karsdorp [nielsk]; Philippe Hurbain [Philo]; Steffen [Steffen]
     Лицензия: Redistributable under CCAL version 2.0 : see CAreadme.txt
 3895  Technic Brick  1 x 12 with Holes
     Авторы: Donald Sutter [technog]; Guy Vivan [guyvivan]; James Jessiman; Niels Karsdorp [nielsk]; Philippe Hurbain [Philo]; Steffen [Steffen]
     Лицензия: Redistributable under CCAL version 2.0 : see CAreadme.txt
-3460  Plate  1 x  8
+3703  Technic Brick  1 x 16 with Holes
+    Авторы: Donald Sutter [technog]; Guy Vivan [guyvivan]; James Jessiman; Niels Karsdorp [nielsk]; Philippe Hurbain [Philo]; Steffen [Steffen]
+    Лицензия: Redistributable under CCAL version 2.0 : see CAreadme.txt
+3738  Technic Plate  2 x  8 with Holes
     Авторы: James Jessiman; Philippe Hurbain [Philo]
     Лицензия: Redistributable under CCAL version 2.0 : see CAreadme.txt
-3666  Plate  1 x  6
+32001  Technic Plate  2 x  6 with Holes
     Авторы: James Jessiman; Philippe Hurbain [Philo]
     Лицензия: Redistributable under CCAL version 2.0 : see CAreadme.txt
-3710  Plate  1 x  4
+3709b  Technic Plate  2 x  4 with Holes
     Авторы: James Jessiman; Philippe Hurbain [Philo]
     Лицензия: Redistributable under CCAL version 2.0 : see CAreadme.txt
-3023  Plate  1 x  2
-    Авторы: James Jessiman; Massimo Maso [Sirio]; Philippe Hurbain [Philo]; Steffen [Steffen]; Tore Eriksson [Tore_Eriksson]
-    Лицензия: Redistributable under CCAL version 2.0 : see CAreadme.txt
-3024  Plate  1 x  1
-    Авторы: James Jessiman; Philippe Hurbain [Philo]; Tore Eriksson [Tore_Eriksson]
-    Лицензия: Redistributable under CCAL version 2.0 : see CAreadme.txt
-3034  Plate  2 x  8
+4282  Plate  2 x 16
     Авторы: James Jessiman; Philippe Hurbain [Philo]
-    Лицензия: Redistributable under CCAL version 2.0 : see CAreadme.txt
-3795  Plate  2 x  6
-    Авторы: James Jessiman; Philippe Hurbain [Philo]
-    Лицензия: Redistributable under CCAL version 2.0 : see CAreadme.txt
-3020  Plate  2 x  4
-    Авторы: James Jessiman; Philippe Hurbain [Philo]
-    Лицензия: Redistributable under CCAL version 2.0 : see CAreadme.txt
-3022  Plate  2 x  2
-    Авторы: James Jessiman; Philippe Hurbain [Philo]
-    Лицензия: Redistributable under CCAL version 2.0 : see CAreadme.txt
-3032  Plate  4 x  6
-    Авторы: James Jessiman; Philippe Hurbain [Philo]
-    Лицензия: Redistributable under CCAL version 2.0 : see CAreadme.txt
-3705  Technic Axle  4
-    Авторы: James Jessiman
-    Лицензия: Redistributable under CCAL version 2.0 : see CAreadme.txt
-4519  Technic Axle  3
-    Авторы: James Jessiman
-    Лицензия: Redistributable under CCAL version 2.0 : see CAreadme.txt
-3706  Technic Axle  6
-    Авторы: James Jessiman
-    Лицензия: Redistributable under CCAL version 2.0 : see CAreadme.txt
-3707  Technic Axle  8
-    Авторы: James Jessiman
-    Лицензия: Redistributable under CCAL version 2.0 : see CAreadme.txt
-3708  Technic Axle 12
-    Авторы: James Jessiman
-    Лицензия: Redistributable under CCAL version 2.0 : see CAreadme.txt
-32073  Technic Axle  5
-    Авторы: James Jessiman; William Howard [WilliamH]
-    Лицензия: Redistributable under CCAL version 2.0 : see CAreadme.txt
-55982  Wheel Rim 14 x 18 with Axlehole
-    Авторы: Andy Westrate [westrate]; Guy Vivan [guyvivan]; James Jessiman; John Riley [jriley]; Magnus Forsberg [MagFors]; Mark Kennedy [mkennedy]; Niels Karsdorp [nielsk]; Philippe Hurbain [Philo]; Steffen [Steffen]
-    Лицензия: Redistributable under CCAL version 2.0 : see CAreadme.txt
-56898  Tyre 14/ 43 x 30 with Offset Tread
-    Авторы: Guy Vivan [guyvivan]; James Jessiman; Joerg Sommerer [Brickaneer]; Manfred Moolhuysen; Mark Kennedy [mkennedy]; Paul Easter [pneaster]; Santeri Piippo [arezey]; Steffen [Steffen]
-    Лицензия: Redistributable under CCAL version 2.0 : see CAreadme.txt
-3713  Technic Bush with Two Flanges
-    Авторы: Andy Westrate [westrate]; Donald Sutter [technog]; Guy Vivan [guyvivan]; James Jessiman; Magnus Forsberg [MagFors]; Mark Kennedy [mkennedy]; Max Martin Richter [MMR1988]; Niels Karsdorp [nielsk]; Philippe Hurbain [Philo]; Steffen [Steffen]; Steve Bliss [sbliss]
-    Лицензия: Redistributable under CCAL version 2.0 : see CAreadme.txt
-3648b  Technic Gear 24 Tooth with Single Axle Hole
-    Авторы: Chris Dee [cwdee]; Donald Sutter [technog]; James Jessiman; Lance Hopenwasser [cavehop]; Manfred Moolhuysen; Mark Kennedy [mkennedy]; Paul Easter [pneaster]; Remco Braak [remco1974]
-    Лицензия: Redistributable under CCAL version 2.0 : see CAreadme.txt
-3649  Technic Gear 40 Tooth
-    Авторы: Adriano Aicardi; Andy Westrate [westrate]; Chris Dee [cwdee]; Donald Sutter [technog]; James Jessiman; Magnus Forsberg [MagFors]; Mark Kennedy [mkennedy]; Max Martin Richter [MMR1988]; Philippe Hurbain [Philo]; Steffen [Steffen]
-    Лицензия: Redistributable under CCAL version 2.0 : see CAreadme.txt
-3647  Technic Gear  8 Tooth
-    Авторы: Andy Westrate [westrate]; Donald Sutter [technog]; James Jessiman; John Riley [jriley]; Magnus Forsberg [MagFors]; Mark Kennedy [mkennedy]; Philippe Hurbain [Philo]; Steffen [Steffen]
     Лицензия: Redistributable under CCAL version 2.0 : see CAreadme.txt
 3001  Brick  2 x  4
     Авторы: James Jessiman; Niels Karsdorp [nielsk]; Philippe Hurbain [Philo]
@@ -107,33 +41,96 @@ which does not sponsor, authorize or endorse this application.
 3004  Brick  1 x  2
     Авторы: James Jessiman; Philippe Hurbain [Philo]; Tore Eriksson [Tore_Eriksson]
     Лицензия: Redistributable under CCAL version 2.0 : see CAreadme.txt
-3005  Brick  1 x  1
-    Авторы: James Jessiman; John Riley [jriley]; Philippe Hurbain [Philo]; Tore Eriksson [Tore_Eriksson]
-    Лицензия: Redistributable under CCAL version 2.0 : see CAreadme.txt
-3622  Brick  1 x  3
-    Авторы: Andy Westrate [westrate]; James Jessiman; Philippe Hurbain [Philo]; Tore Eriksson [Tore_Eriksson]
-    Лицензия: Redistributable under CCAL version 2.0 : see CAreadme.txt
 3010  Brick  1 x  4
     Авторы: James Jessiman; Philippe Hurbain [Philo]; Tony Hafner [hafhead]; Tore Eriksson [Tore_Eriksson]
     Лицензия: Redistributable under CCAL version 2.0 : see CAreadme.txt
-3009  Brick  1 x  6
+3023  Plate  1 x  2
+    Авторы: James Jessiman; Massimo Maso [Sirio]; Philippe Hurbain [Philo]; Steffen [Steffen]; Tore Eriksson [Tore_Eriksson]
+    Лицензия: Redistributable under CCAL version 2.0 : see CAreadme.txt
+3666  Plate  1 x  6
     Авторы: James Jessiman; Philippe Hurbain [Philo]
     Лицензия: Redistributable under CCAL version 2.0 : see CAreadme.txt
-3008  Brick  1 x  8
-    Авторы: Andy Westrate [westrate]; James Jessiman; Philippe Hurbain [Philo]; Tore Eriksson [Tore_Eriksson]
+3710  Plate  1 x  4
+    Авторы: James Jessiman; Philippe Hurbain [Philo]
     Лицензия: Redistributable under CCAL version 2.0 : see CAreadme.txt
-3039  Slope Brick 45  2 x  2
-    Авторы: James Jessiman; John Van Zwieten [jvan]; Philippe Hurbain [Philo]
+60479  Plate  1 x 12
+    Авторы: James Jessiman; Philippe Hurbain [Philo]
     Лицензия: Redistributable under CCAL version 2.0 : see CAreadme.txt
-3040b  Slope Brick 45  2 x  1
-    Авторы: James Jessiman; Orion Pobursky [OrionP]; Philippe Hurbain [Philo]
+3706  Technic Axle  6
+    Авторы: James Jessiman
     Лицензия: Redistributable under CCAL version 2.0 : see CAreadme.txt
-3068b  Tile  2 x  2 with Groove
-    Авторы: Damien Guichard [BrickCaster]; James Jessiman; Philippe Hurbain [Philo]
+3737  Technic Axle 10
+    Авторы: James Jessiman
     Лицензия: Redistributable under CCAL version 2.0 : see CAreadme.txt
-3069b  Tile  1 x  2 with Groove
-    Авторы: James Jessiman; Santeri Piippo [arezey]
+4519  Technic Axle  3
+    Авторы: James Jessiman
     Лицензия: Redistributable under CCAL version 2.0 : see CAreadme.txt
-3062b  Brick  1 x  1 Round with Hollow Stud
-    Авторы: James Jessiman; Mark Kennedy [mkennedy]; Philippe Hurbain [Philo]; Takeshi Takahashi [RainbowDolphin]
+44294  Technic Axle  7
+    Авторы: Dan Boger [dan]; James Jessiman
+    Лицензия: Redistributable under CCAL version 2.0 : see CAreadme.txt
+87083  Technic Axle  4 with Stop
+    Авторы: Alex Taylor [anathema]; James Jessiman; Philippe Hurbain [Philo]
+    Лицензия: Redistributable under CCAL version 2.0 : see CAreadme.txt
+32062  Technic Axle  2 Notched
+    Авторы: James Jessiman; Ronald Vallenduuk [Duq]; Steve Bliss [sbliss]
+    Лицензия: Redistributable under CCAL version 2.0 : see CAreadme.txt
+3648b  Technic Gear 24 Tooth with Single Axle Hole
+    Авторы: Chris Dee [cwdee]; Donald Sutter [technog]; James Jessiman; Lance Hopenwasser [cavehop]; Manfred Moolhuysen; Mark Kennedy [mkennedy]; Paul Easter [pneaster]; Remco Braak [remco1974]
+    Лицензия: Redistributable under CCAL version 2.0 : see CAreadme.txt
+10928  Technic Gear  8 Tooth Reinforced
+    Авторы: Andy Westrate [westrate]; Daniele Benedettelli [benedettelli]; Donald Sutter [technog]; James Jessiman; John Riley [jriley]; Magnus Forsberg [MagFors]; Mark Kennedy [mkennedy]; Philippe Hurbain [Philo]; Steffen [Steffen]
+    Лицензия: Redistributable under CCAL version 2.0 : see CAreadme.txt
+32270  Technic Gear 12 Tooth Double Bevel
+    Авторы: Guy Vivan [guyvivan]; James Jessiman; Manfred Moolhuysen; Marc Klein [marckl]; Mark Kennedy [mkennedy]; Michael Heidemann [mikeheide]; Paul Easter [pneaster]; Steve Bliss [sbliss]
+    Лицензия: Redistributable under CCAL version 2.0 : see CAreadme.txt
+18575  Technic Gear 20 Tooth Double Bevel Reinforced
+    Авторы: Andy Westrate [westrate]; Chris Dee [cwdee]; Donald Sutter [technog]; Guy Vivan [guyvivan]; James Jessiman; Karim Nassar; Magnus Forsberg [MagFors]; Mark Kennedy [mkennedy]; Max Martin Richter [MMR1988]; Merlijn Wissink [legolijntje]; Paul Easter [pneaster]; Philippe Hurbain [Philo]; Steffen [Steffen]
+    Лицензия: Redistributable under CCAL version 2.0 : see CAreadme.txt
+32198  Technic Gear 20 Tooth Bevel
+    Авторы: Alex Taylor [anathema]; Andy Westrate [westrate]; Donald Sutter [technog]; Guy Vivan [guyvivan]; J.C. Tchang [tchang]; James Jessiman; John Riley [jriley]; Magnus Forsberg [MagFors]; Marc Klein [marckl]; Mark Kennedy [mkennedy]; Niels Karsdorp [nielsk]; Philippe Hurbain [Philo]; Santeri Piippo [arezey]; Steffen [Steffen]
+    Лицензия: Redistributable under CCAL version 2.0 : see CAreadme.txt
+32905  Technic Worm Gear 2L with Axle Hole Two-toothed Sliding
+    Авторы: Andy Westrate [westrate]; Franklin W. Cain [fwcain]; James Jessiman; Magnus Forsberg [MagFors]; Philippe Hurbain [Philo]; Remco Braak [remco1974]; Santeri Piippo [arezey]; Steve Bliss [sbliss]; Tony Hafner [hafhead]
+    Лицензия: Redistributable under CCAL version 2.0 : see CAreadme.txt
+3743  Technic Gear Rack  1 x  4
+    Авторы: Donald Sutter [technog]; James Jessiman; Mark Kennedy [mkennedy]; Philippe Hurbain [Philo]
+    Лицензия: Redistributable under CCAL version 2.0 : see CAreadme.txt
+55982  Wheel Rim 14 x 18 with Axlehole
+    Авторы: Andy Westrate [westrate]; Guy Vivan [guyvivan]; James Jessiman; John Riley [jriley]; Magnus Forsberg [MagFors]; Mark Kennedy [mkennedy]; Niels Karsdorp [nielsk]; Philippe Hurbain [Philo]; Steffen [Steffen]
+    Лицензия: Redistributable under CCAL version 2.0 : see CAreadme.txt
+92402  Tyre 14/ 50 x 17 with Centre Band
+    Авторы: James Jessiman; John Riley [jriley]; Massimo Maso [Sirio]; Michael Heidemann [mikeheide]
+    Лицензия: Redistributable under CCAL version 2.0 : see CAreadme.txt
+56891  Tyre 18/ 56 x 17 Off-Road with Offset Centre
+    Авторы: Alex Taylor [anathema]; Franklin W. Cain [fwcain]; James Jessiman; Karim Nassar; Magnus Forsberg [MagFors]; Paul Easter [pneaster]
+    Лицензия: Redistributable under CCAL version 2.0 : see CAreadme.txt
+3713  Technic Bush with Two Flanges
+    Авторы: Andy Westrate [westrate]; Donald Sutter [technog]; Guy Vivan [guyvivan]; James Jessiman; Magnus Forsberg [MagFors]; Mark Kennedy [mkennedy]; Max Martin Richter [MMR1988]; Niels Karsdorp [nielsk]; Philippe Hurbain [Philo]; Steffen [Steffen]; Steve Bliss [sbliss]
+    Лицензия: Redistributable under CCAL version 2.0 : see CAreadme.txt
+32123a  Technic Bush  1/2 Smooth with Axle Hole Reduced
+    Авторы: Guy Vivan [guyvivan]; James Jessiman; Mark Kennedy [mkennedy]; Michael Heidemann [mikeheide]; Paul Easter [pneaster]; Steve Bliss [sbliss]
+    Лицензия: Redistributable under CCAL version 2.0 : see CAreadme.txt
+2780  Technic Pin with Friction and Slots
+    Авторы: Chris Dee [cwdee]; Donald Sutter [technog]; Guy Vivan [guyvivan]; James Jessiman; Karim Nassar; Mark Kennedy [mkennedy]; Paul Easter [pneaster]; Tony Hafner [hafhead]
+    Лицензия: Redistributable under CCAL version 2.0 : see CAreadme.txt
+6562  =Technic Axle Pin
+    Авторы: Chris Dee [cwdee]; Donald Sutter [technog]; James Jessiman; Mark Kennedy [mkennedy]; Michael Heidemann [mikeheide]; Owen Burgoyne [C3POwen]
+    Лицензия: Redistributable under CCAL version 2.0 : see CAreadme.txt
+32524  Technic Beam  7
+    Авторы: Donald Sutter [technog]; Guy Vivan [guyvivan]; James Jessiman; Orion Pobursky [OrionP]; Philippe Hurbain [Philo]; Steffen [Steffen]; Tim Gould [timgould]
+    Лицензия: Redistributable under CCAL version 2.0 : see CAreadme.txt
+32526  Technic Beam  3 x  5 Bent 90
+    Авторы: Donald Sutter [technog]; Guy Vivan [guyvivan]; James Jessiman; Jonathan P. Brown; Mark Kennedy [mkennedy]; Orion Pobursky [OrionP]; Steffen [Steffen]; Tim Gould [timgould]
+    Лицензия: Redistributable under CCAL version 2.0 : see CAreadme.txt
+19071  Electric Power Functions 2.0 Hub
+    Авторы: Andy Westrate [westrate]; Chris Dee [cwdee]; Donald Sutter [technog]; Guy Vivan [guyvivan]; J.C. Tchang [tchang]; James Jessiman; Marc Klein [marckl]; Mark Kennedy [mkennedy]; Max Martin Richter [MMR1988]; Niels Karsdorp [nielsk]; Philippe Hurbain [Philo]; Steffen [Steffen]; Tim Gould [timgould]; Tony Hafner [hafhead]; Tore Eriksson [Tore_Eriksson]
+    Лицензия: Redistributable under CCAL version 2.0 : see CAreadme.txt
+21980  Electric Power Functions 2.0 Medium Motor
+    Авторы: Alex Taylor [anathema]; Andy Westrate [westrate]; Chris Dee [cwdee]; Donald Sutter [technog]; Guy Vivan [guyvivan]; J.C. Tchang [tchang]; James Jessiman; Magnus Forsberg [MagFors]; Mark Kennedy [mkennedy]; Max Martin Richter [MMR1988]; Niels Bugge [SirBugge]; Niels Karsdorp [nielsk]; Philippe Hurbain [Philo]; Steffen [Steffen]; Steve Bliss [sbliss]; Taylor Bangs [DoomTay]; Tim Gould [timgould]; Tony Hafner [hafhead]; [PTadmin]
+    Лицензия: Redistributable under CCAL version 2.0 : see CAreadme.txt
+20844  Electric Power Functions 2.0 IR Distance Sensor
+    Авторы: Alex Taylor [anathema]; Chris Dee [cwdee]; Derrick Chiu [LordAdmiral]; Donald Sutter [technog]; Guy Vivan [guyvivan]; James Jessiman; Magnus Forsberg [MagFors]; Manfred Moolhuysen; Marc Klein [marckl]; Mark Kennedy [mkennedy]; Niels Karsdorp [nielsk]; Philippe Hurbain [Philo]; Steffen [Steffen]; Tony Hafner [hafhead]; Tore Eriksson [Tore_Eriksson]
+    Лицензия: Redistributable under CCAL version 2.0 : see CAreadme.txt
+20841  Electric Power Functions 2.0 Tilt Sensor
+    Авторы: Chris Dee [cwdee]; Donald Sutter [technog]; James Jessiman; Manfred Moolhuysen; Mark Kennedy [mkennedy]; Niels Karsdorp [nielsk]; Philippe Hurbain [Philo]; Steffen [Steffen]; Tony Hafner [hafhead]; Tore Eriksson [Tore_Eriksson]
     Лицензия: Redistributable under CCAL version 2.0 : see CAreadme.txt

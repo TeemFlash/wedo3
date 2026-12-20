@@ -19,7 +19,13 @@ var BOOK = (function () {
 
   /* ---------- Мои инструкции ---------- */
   var MKEY = 'wedo3.instructions';
-  function mine() { try { return JSON.parse(localStorage.getItem(MKEY)) || []; } catch (e) { return []; } }
+  function mine() {
+    var list;
+    try { list = JSON.parse(localStorage.getItem(MKEY)) || []; } catch (e) { list = []; }
+    /* старые модели (домик, вертушка) больше не собираются — прячем их */
+    if (typeof MODELS !== 'undefined') list = list.filter(function (x) { return !x.src || !x.src.kind || MODELS.has(x.src.kind); });
+    return list;
+  }
   function saveMine(list) { try { localStorage.setItem(MKEY, JSON.stringify(list)); return true; } catch (e) { return false; } }
   /* src: { kind, opts } или { ldr, name } */
   function remember(src, title) {
@@ -130,13 +136,13 @@ var BOOK = (function () {
   }
   function plural(n, a, b, c) { var m = n % 10, h = n % 100; return m === 1 && h !== 11 ? a : (m >= 2 && m <= 4 && (h < 12 || h > 14) ? b : c); }
 
-  function bomPages(all, parts, title) {
+  function bomPages(all, parts, model) {
     var groups = group(all);
     var cols = 6, rows = 4, per = cols * rows, out = [];
     for (var s = 0; s < groups.length; s += per) {
       var p = page(), g = p.g;
       font(g, 64, 900); g.fillStyle = INK; g.fillText('Детали', 70, 130);
-      font(g, 28, 700); g.fillStyle = INK2; g.fillText('Найди их в наборе перед тем, как начать.', 330, 128);
+      font(g, 28, 700); g.fillStyle = INK2; g.fillText(model.kind ? 'Все детали — из набора LEGO WeDo 2.0 (45300). Найди их перед началом.' : 'Найди их перед тем, как начать.', 330, 128);
       groups.slice(s, s + per).forEach(function (gr, i) {
         var cx = 70 + (i % cols) * 272, cy = 180 + Math.floor(i / cols) * 245;
         rr(g, cx, cy, 252, 225, 24); g.fillStyle = PLATE; g.fill();
@@ -229,7 +235,7 @@ var BOOK = (function () {
       var cap = fin.scale * 1.8;
       var jobs = [];
       jobs.push(function () { return coverPage(model, all, parts, model.steps.length, set.author); });
-      jobs.push(function () { return bomPages(all, parts, model.title); });
+      jobs.push(function () { return bomPages(all, parts, model); });
       var done = [];
       model.steps.forEach(function (s, i) {
         var before = done.slice();

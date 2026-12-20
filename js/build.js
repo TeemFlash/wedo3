@@ -5,13 +5,13 @@
 
   var KIND_ICON = {
     car: '<rect x="3" y="9" width="18" height="6" rx="2"/><path d="M6 9l2-4h8l2 4"/><circle cx="7.5" cy="17" r="2.2"/><circle cx="16.5" cy="17" r="2.2"/>',
-    fan: '<circle cx="12" cy="12" r="2"/><path d="M12 10c0-5 4-7 6-5s-1 5-6 5zM14 12c5 0 7 4 5 6s-5-1-5-6zM12 14c0 5-4 7-6 5s1-5 6-5zM10 12c-5 0-7-4-5-6s5 1 5 6z"/>',
-    house: '<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-5h4v5"/>',
+    gears: '<circle cx="8" cy="12" r="4"/><circle cx="17" cy="12" r="3"/><path d="M8 6v2M8 16v2M2 12h2M12 12h1M17 7.5v1.5M17 15v1.5M21.5 12H20"/>',
+    worm: '<path d="M3 16h12"/><path d="M5 13l2 6M8 13l2 6M11 13l2 6"/><circle cx="17" cy="8" r="4"/><path d="M17 2v2M21 8h2M13 8h-2"/>',
     file: '<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/>'
   };
   function kicon(n, s) { return '<svg class="ico" width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + KIND_ICON[n] + '</svg>'; }
 
-  var S = { kind: 'car', opts: {}, imported: null, pages: [], title: '', token: 0, busy: false };
+  var S = { kind: 'gears', opts: {}, imported: null, pages: [], title: '', token: 0, busy: false };
 
   function toast(t, ms) {
     var el = $('#toast'); el.textContent = t; el.classList.add('on');
@@ -60,9 +60,7 @@
     }).join('');
   }
   function electroHint(o) {
-    var n = MODELS.devices(o), t = '';
-    if (n && !o.hub) t = 'Без смартхаба мотор и датчики не заработают, но в модель они встанут.';
-    else if (n > 2) t = 'У хаба два порта: одновременно работают только два устройства из трёх.';
+    var t = MODELS.devices(o) > 2 ? 'У хаба два порта: мотор работает с одним датчиком, второй подключай вместо первого.' : '';
     return t ? '<p class="bwarn">' + t + '</p>' : '';
   }
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
@@ -173,7 +171,7 @@
       e.preventDefault();
       var t = $('#askText').value.trim(); if (!t) return;
       var r = MODELS.parseRequest(t);
-      if (!r) { $('#askHint').textContent = 'Пока умею: машинку, вертушку, домик и башню. Или открой свою модель из файла.'; $('#askHint').classList.add('warn'); return; }
+      if (!r) { $('#askHint').textContent = 'Пока умею: зубчатую передачу, червячную передачу (лебёдку) и машинку. Или открой свою модель из файла.'; $('#askHint').classList.add('warn'); return; }
       $('#askHint').textContent = 'Собираю: ' + MODELS.kind(r.kind).name.toLowerCase() + '. Детали можно поменять ниже.';
       $('#askHint').classList.remove('warn');
       S.imported = null; S.kind = r.kind; S.opts = r.opts;

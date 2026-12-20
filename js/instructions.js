@@ -3,15 +3,14 @@
   'use strict';
   var $ = function (s) { return document.querySelector(s); };
   var READY = [
-    { title: 'Машинка-разведчик', note: 'Мотор, хаб и датчик расстояния', src: { kind: 'car', opts: {} } },
-    { title: 'Гоночная машинка', note: 'Синяя, со спойлером, без датчика', src: { kind: 'car', opts: { color: 1, accent: 0, wheel: 14, dist: false } } },
-    { title: 'Машинка с пультом', note: 'Управляй наклоном пульта', src: { kind: 'car', opts: { color: 14, accent: 72, dist: false, tilt: true, spoiler: false } } },
-    { title: 'Вентилятор', note: 'Шестерёнка на моторе и датчик', src: { kind: 'fan', opts: {} } },
-    { title: 'Карусель', note: 'Колесо крутится на моторе', src: { kind: 'fan', opts: { rotor: 'wheel', color: 2, accent: 14, dist: false } } },
-    { title: 'Вертушка с пультом', note: 'Скорость меняется наклоном', src: { kind: 'fan', opts: { color: 25, accent: 1, rotor: 'gear24', dist: false, tilt: true } } },
-    { title: 'Домик с сигнализацией', note: 'Хаб и датчик рядом с домом', src: { kind: 'house', opts: { hub: true, dist: true } } },
-    { title: 'Башня', note: 'Высокая, в полоску', src: { kind: 'house', opts: { w: 4, d: 4, h: 9, door: false, color: 15, accent: 4, roof: 4, stripes: true } } },
-    { title: 'Домик', note: 'Без электроники', src: { kind: 'house', opts: { color: 14, roof: 4, base: 2 } } }
+    { title: 'Понижающая передача', note: 'Колесо медленнее мотора, но сильнее', src: { kind: 'gears', opts: { ratio: 'down', dist: true } } },
+    { title: 'Повышающая передача', note: 'Колесо быстрее мотора', src: { kind: 'gears', opts: { ratio: 'up', dist: false } } },
+    { title: 'Прямая передача', note: 'Две шестерёнки по 24 зуба', src: { kind: 'gears', opts: { ratio: 'same', dist: false, tilt: true } } },
+    { title: 'Промежуточная шестерёнка', note: 'Колесо крутится в ту же сторону', src: { kind: 'gears', opts: { ratio: 'idler', dist: true } } },
+    { title: 'Лебёдка с пультом', note: 'Червячная передача, пульт наклона', src: { kind: 'worm', opts: { dist: false, tilt: true } } },
+    { title: 'Лебёдка с датчиком', note: 'Включается, когда поднесёшь руку', src: { kind: 'worm', opts: { dist: true, tilt: false } } },
+    { title: 'Машинка-разведчик', note: 'Останавливается перед стеной', src: { kind: 'car', opts: { dist: true, tilt: false } } },
+    { title: 'Машинка с пультом', note: 'Управляй наклоном пульта', src: { kind: 'car', opts: { dist: false, tilt: true } } }
   ];
   READY.forEach(function (r) { r.src.opts.title = r.title; });
 
