@@ -186,13 +186,23 @@ var KIT = (function () {
   function cross(a, b) { return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]; }
   function len(a) { return Math.sqrt(dot(a, a)); }
   function r1(v) { return Math.round(v * 10) / 10; }
-  function fmt(p) { return '(' + p.map(function (v) { return r1(v); }).join(', ') + ')'; }
+  /* GRID — сообщения в сетке: x и z в шипах, h в пластинах (так считает Claude), иначе в единицах LDraw */
+  var GRID = false;
+  function r2(v) { return Math.round(v * 100) / 100 + 0; }
+  function fmt(p) { return GRID ? '(x=' + r2(p[0] / 20) + ', z=' + r2(p[2] / 20) + ', h=' + r2(-p[1] / 8) + ')' : '(' + p.map(function (v) { return r1(v); }).join(', ') + ')'; }
+  function fdir(v) { var i = v.map(Math.abs).indexOf(Math.max.apply(null, v.map(Math.abs))); return GRID ? (i === 1 ? (v[1] < 0 ? 'вверх (+y)' : 'вниз (-y)') : (v[i] < 0 ? '-' : '+') + 'xyz'[i]) : fmt(v); }
+  function dst(v) { return GRID ? r2(v / 20) + ' шипа' : String(r1(v)); }
+  function hgt(y) { return GRID ? 'h=' + r2(-y / 8) : 'y=' + r1(y); }
   /* расстояние от точки до прямой (p0, d — единичный) и координата проекции */
   function lineDist(q, p0, d) { var v = sub(q, p0), t = dot(v, d); return { d: len(sub(v, [d[0] * t, d[1] * t, d[2] * t])), t: t }; }
 
   /* ---------- Проверка ----------
      model: { title, parts:[{id, part, color, pos:[x,y,z], rot}], steps:[{text, parts:[id…]}] } */
-  function validate(model) {
+  function validate(model, opts) {
+    GRID = !!(opts && opts.grid);
+    try { return check(model); } finally { GRID = false; }
+  }
+  function check(model) {
     var errors = [], warns = [];
     function err(s) { if (errors.length < 40) errors.push(s); }
     if (!model || !Array.isArray(model.parts) || !model.parts.length) return { ok: false, errors: ['Нет списка деталей parts.'], warnings: [] };
@@ -251,15 +261,15 @@ var KIT = (function () {
       if (!studs.length) return;
       bricks.forEach(function (B) {
         if (A === B || B.part === '15535x') return;
-        var bot = B.g.bot != null ? B.g.bot : B.g.b[4], f = B.g.foot || [B.g.b[0], B.g.b[2], B.g.b[3], B.g.b[5]], n = 0;
+        var bot = B.g.bot != null ? B.g.bot : B.g.b[4], f = B.g.foot || [B.g.b[0], B.g.b[2], B.g.b[3], B.g.b[5]], n = 0, sd = null;
         studs.forEach(function (s) {
           var q = lp(B, s.p), d = ld(B, s.d);
-          if (d[1] < -0.99 && Math.abs(q[1] - bot) < 0.6 && q[0] > f[0] + 4 && q[0] < f[2] - 4 && q[2] > f[1] + 4 && q[2] < f[3] - 4) n++;
+          if (d[1] < -0.99 && Math.abs(q[1] - bot) < 0.6 && (sd = s.d) && q[0] > f[0] + 4 && q[0] < f[2] - 4 && q[2] > f[1] + 4 && q[2] < f[3] - 4) n++;
         });
         (B.g.feet || []).forEach(function (e) {   /* второй уровень снизу: боковые полки хаба */
-          studs.forEach(function (s) { var q = lp(B, s.p), d = ld(B, s.d); if (d[1] < -0.99 && Math.abs(q[1] - e[0]) < 0.6 && q[0] > e[1] + 4 && q[0] < e[3] - 4 && q[2] > e[2] + 4 && q[2] < e[4] - 4) n++; });
+          studs.forEach(function (s) { var q = lp(B, s.p), d = ld(B, s.d); if (d[1] < -0.99 && Math.abs(q[1] - e[0]) < 0.6 && (sd = s.d) && q[0] > e[1] + 4 && q[0] < e[3] - 4 && q[2] > e[2] + 4 && q[2] < e[4] - 4) n++; });
         });
-        if (n) link(A, B, 'stud', { n: n });
+        if (n) link(A, B, 'stud', { n: n, d: sd });
       });
       /* поворотный круг */
       if (A.part === '60474') list.filter(function (T) { return T.part === '61485'; }).forEach(function (T) {
@@ -314,8 +324,8 @@ var KIT = (function () {
       if (par && A.c.kind !== 'bevel' && B.c.kind !== 'bevel') {
         var along = dot(v, A.ax), rad = len(sub(v, [A.ax[0] * along, A.ax[1] * along, A.ax[2] * along]));
         if (Math.abs(along) < 8 && Math.abs(rad - (A.c.r + B.c.r)) <= 2.5) link(A, B, 'mesh', { ratio: A.c.z / B.c.z, sign: -1 });
-        else if (Math.abs(along) < 8 && rad < A.c.r + B.c.r - 2.5 && rad > 1) err(A.label + ' и ' + B.label + ' слишком близко: расстояние между осями ' + r1(rad) + ', а для зацепления нужно ' + (A.c.r + B.c.r) + '.');
-        else if (Math.abs(along) < 8 && rad > A.c.r + B.c.r + 2.5 && rad < A.c.r + B.c.r + 8) warns.push(A.label + ' и ' + B.label + ' почти сцепились: между осями ' + r1(rad) + ', нужно ' + (A.c.r + B.c.r) + '.');
+        else if (Math.abs(along) < 8 && rad < A.c.r + B.c.r - 2.5 && rad > 1) err(A.label + ' и ' + B.label + ' слишком близко: расстояние между осями ' + dst(rad) + ', а для зацепления нужно ' + dst(A.c.r + B.c.r) + '.');
+        else if (Math.abs(along) < 8 && rad > A.c.r + B.c.r + 2.5 && rad < A.c.r + B.c.r + 8) warns.push(A.label + ' и ' + B.label + ' почти сцепились: между осями ' + dst(rad) + ', нужно ' + dst(A.c.r + B.c.r) + '.');
       } else if (Math.abs(dot(A.ax, B.ax)) < 0.01 && A.c.kind !== 'spur' && B.c.kind !== 'spur') {
         /* под 90°: оси пересекаются, центр каждой шестерёнки на радиусе другой от точки пересечения */
         var n = cross(A.ax, B.ax), w = sub(B.c0, A.c0), nn = dot(n, n);
@@ -379,7 +389,7 @@ var KIT = (function () {
         if (sh != null && o[sh] <= 3) return;  /* соседи на одной оси чуть касаются — это нормально */
         if (o[0] > 1.5 && o[1] > 1.5 && o[2] > 1.5 && (!worst || o[0] * o[1] * o[2] > worst[0] * worst[1] * worst[2])) worst = o;
       }); });
-      if (worst && hits++ < 12) err(A2.label + ' и ' + B2.label + ' пересекаются (перекрытие по X/Y/Z: ' + worst.map(r1).join(' / ') + ' LDU).');
+      if (worst && hits++ < 12) err(A2.label + ' и ' + B2.label + ' пересекаются ' + (GRID ? '(перекрытие: ' + r2(worst[0] / 20) + ' шипа по x, ' + r2(worst[1] / 8) + ' пластины по высоте, ' + r2(worst[2] / 20) + ' шипа по z).' : '(перекрытие по X/Y/Z: ' + worst.map(r1).join(' / ') + ' LDU).'));
     }
 
     /* ---- всё ли держится ---- */
@@ -402,16 +412,16 @@ var KIT = (function () {
       if (P.t === 'brick') {
         var bot = P.bb[4], under = bricks.filter(function (A) {
           return A !== P && A.bb[0] < P.bb[3] - 2 && A.bb[3] > P.bb[0] + 2 && A.bb[2] < P.bb[5] - 2 && A.bb[5] > P.bb[2] + 2 && A.bb[1] >= bot - 30 && A.bb[1] <= bot + 30;
-        }).map(function (A) { return A.id + ' верх y=' + r1(A.bb[1]); });
-        return 'Низ ' + P.id + ' на y=' + r1(bot) + (under.length ? ', рядом под ней: ' + under.slice(0, 3).join(', ') : ', под ней ничего нет') + '.';
+        }).map(function (A) { return A.id + ' верх ' + hgt(A.bb[1]); });
+        return 'Низ ' + P.id + ' на ' + hgt(bot) + (under.length ? ', рядом под ней: ' + under.slice(0, 3).join(', ') : ', под ней ничего нет') + '.';
       }
-      if (P.t === 'axle' || P.t === 'pin') return P.id + ' не проходит ни через одно отверстие: ось детали — локальная X, линия ' + fmt(P.p0) + ' в направлении ' + fmt(P.axis) + '.';
+      if (P.t === 'axle' || P.t === 'pin') return P.id + ' не проходит ни через одно отверстие: центр ' + fmt(P.p0) + ', направление ' + fdir(P.axis) + '.';
       return '';
     }
     /* шестерёнки, колёса, втулки — только на оси */
     list.forEach(function (P) {
       if ((ROTATING[P.t]) && !links.some(function (L) { return (L.a === P || L.b === P) && (L.type === 'cross' || L.type === 'round'); }))
-        err(P.label + ' не надет(а) на ось: центр ' + fmt(wp(P, 0, 0, 0)) + ', ось вращения ' + fmt(wd(P, [0, 0, 1])) + '.');
+        err(P.label + ' не надет(а) на ось: центр ' + fmt(wp(P, 0, 0, 0)) + ', ось вращения ' + fdir(wd(P, [0, 0, 1])) + '.');
     });
 
     /* ---- механизм: что крутит мотор ----
@@ -426,7 +436,7 @@ var KIT = (function () {
     var base0 = motors.length ? rf(motors[0].i) : -1;
     var src = links.filter(function (L) { return L.motor; }).map(function (L) { return L.a.t === 'axle' ? L.a : L.b; });
     var info = { driven: [], ratio: null };
-    if (motors.length === 1 && !src.length) err('В выход мотора (крестовое отверстие в точке ' + fmt(wp(motors[0], 0, 26, -20)) + ', направление ' + fmt(wd(motors[0], [0, 0, -1])) + ') не вставлена ось.');
+    if (motors.length === 1 && !src.length) err('В выход мотора (крестовое отверстие в точке ' + fmt(wp(motors[0], 0, 26, -20)) + ', направление ' + fdir(wd(motors[0], [0, 0, -1])) + ') не вставлена ось.');
     /* прокручиваем каждую ведомую часть и смотрим, не заденет ли она остальное */
     function sweep(root, ms) {
       if (root === base0) return;
@@ -522,14 +532,144 @@ var KIT = (function () {
         });
         if (n > 0 && !s.sub && ids.length && ids.every(function (id) { return byId[id]; })) {
           var touches = ids.some(function (id) { return links.some(function (L) { var o = L.a.id === id ? L.b : L.b.id === id ? L.a : null; return o && placed[o.id] && L.type !== 'mesh'; }); });
-          if (!touches && !ids.some(function (id) { return byId[id].group || !byId[id].p; })) warns.push('Шаг ' + (n + 1) + ' не присоединяется к тому, что собрано раньше. Если это отдельный узел, пометь шаг sub: true.');
+          if (!touches && !ids.some(function (id) { return byId[id].group || !byId[id].p; })) warns.push('Шаг ' + (n + 1) + ' не присоединяется к тому, что собрано раньше. Если это отдельный узел, пометь шаг sub.');
         }
         ids.forEach(function (id) { placed[id] = 1; });
       });
       list.concat(flex).forEach(function (P) { if (!seen[P.id]) err('Деталь ' + P.label + ' не попала ни в один шаг.'); });
       Object.keys(subs).forEach(function (k) { if (subs[k] === 1) err('Узел «' + k + '» собран, но нет шага attach, который ставит его на модель.'); });
     }
-    return { ok: !errors.length, errors: errors, warnings: warns, info: info, links: links.length };
+    return { ok: !errors.length, errors: errors, warnings: warns, info: info, links: links.length, graph: { list: list, links: links, byId: byId } };
+  }
+
+  /* ---------- Откуда вставлять новые детали ----------
+     Для каждого шага: группы новых деталей, направление, откуда они приходят, и расстояние.
+     По этому плану книжка рисует детали «на подлёте» с красной стрелкой. */
+  function plan(model, res) {
+    var gr = (res || validate(model)).graph;
+    if (!gr) return model.steps.map(function () { return { moves: [] }; });
+    var by = gr.byId, links = gr.links, main = {}, subs = {};
+    function range(P, d) {   /* проекция детали на направление */
+      var b = P.bb, lo = 1e9, hi = -1e9;
+      [0, 3].forEach(function (i) { [1, 4].forEach(function (j) { [2, 5].forEach(function (k) { var v = b[i] * d[0] + b[j] * d[1] + b[k] * d[2]; lo = Math.min(lo, v); hi = Math.max(hi, v); }); }); });
+      return [lo, hi];
+    }
+    function clear(ps, placed, d, skip, dist) {   /* пройдут ли детали по прямой */
+      for (var t = 12; t <= dist; t += 12) for (var i = 0; i < ps.length; i++) for (var j = 0; j < placed.length; j++) {
+        if (skip[placed[j].id + '|' + ps[i].id]) continue;
+        var A = ps[i].boxes, B = placed[j].boxes;
+        for (var x = 0; x < A.length; x++) for (var y = 0; y < B.length; y++) {
+          var ok = false;
+          for (var q = 0; q < 3; q++) if (Math.min(A[x][q + 3] + d[q] * t, B[y][q + 3]) - Math.max(A[x][q] + d[q] * t, B[y][q]) < 2) { ok = true; break; }
+          if (!ok) return false;
+        }
+      }
+      return true;
+    }
+    function moves(ids, placedMap) {
+      var news = ids.map(function (id) { return by[id]; }).filter(function (P) { return P && P.p; }), out = [], lost = [];
+      var pm = {}; Object.keys(placedMap).forEach(function (id) { if (by[id] && by[id].p) pm[id] = 1; });
+      if (!Object.keys(pm).length) {   /* первый шаг узла: самая большая деталь лежит, остальные приходят к ней */
+        var big = news.slice().sort(function (a, b) { return vol(b) - vol(a); })[0];
+        if (!big || news.length > 3) return [];
+        pm[big.id] = 1; news = news.filter(function (P) { return P !== big; });
+      }
+      var isNew = {}; news.forEach(function (P) { isNew[P.id] = 1; });
+      var up = {}; function f(x) { while (up[x] !== x) x = up[x]; return x; }
+      news.forEach(function (P) { up[P.id] = P.id; });
+      links.forEach(function (L) { if (isNew[L.a.id] && isNew[L.b.id] && L.type !== 'mesh' && L.type !== 'belt' && L.type !== 'worm') up[f(L.a.id)] = f(L.b.id); });
+      var cl = {}; news.forEach(function (P) { (cl[f(P.id)] = cl[f(P.id)] || []).push(P); });
+      Object.keys(cl).forEach(function (k) {
+        var m = move(cl[k], pm);
+        if (m === null) { lost.push(cl[k]); return; }
+        if (m) { out.push(m); return; }
+        if (cl[k].length < 2 || cl[k].length > 6) return;
+        /* целиком не вставить (ось с кирпичами по обе стороны) — разбираем по одной детали */
+        var pm2 = {}, rest = cl[k].slice(), guard = 0; Object.keys(pm).forEach(function (id) { pm2[id] = 1; });
+        rest.sort(function (a, b) { return (b.t === 'axle') - (a.t === 'axle'); });
+        while (rest.length && guard++ < 12) {
+          var P = rest.shift(), m2 = move([P], pm2);
+          if (m2 === null && rest.length) { rest.push(P); continue; }
+          if (m2) {
+            out.forEach(function (q) { if (q.solo && dot(q.d, m2.d) > 0.9) m2.dist = Math.max(m2.dist, q.dist + 40); });
+            m2.solo = 1; out.push(m2);
+          }
+          pm2[P.id] = 1;
+        }
+      });
+      /* деталь без собственного крепления (червяк в редукторе) летит вместе с той, внутри которой лежит */
+      lost.forEach(function (ps) {
+        var c = ps[0].bb, mid = [(c[0] + c[3]) / 2, (c[1] + c[4]) / 2, (c[2] + c[5]) / 2];
+        out.some(function (m) { var inside = m.ids.some(function (id) { var b = by[id].bb; return mid[0] > b[0] && mid[0] < b[3] && mid[1] > b[1] && mid[1] < b[4] && mid[2] > b[2] && mid[2] < b[5]; }); if (inside) ps.forEach(function (P) { m.ids.push(P.id); }); return inside; });
+      });
+      return out;
+    }
+    function vol(P) { var b = P.bb; return (b[3] - b[0]) * (b[4] - b[1]) * (b[5] - b[2]); }
+    /* null — ни с чем не соединяется, false — соединяется, но прямого пути нет */
+    function move(ps, pm) {
+      var placed = Object.keys(pm).map(function (id) { return by[id]; }), inC = {}; ps.forEach(function (P) { inC[P.id] = 1; });
+      var cand = [], skip = {}, weak = [];
+      links.forEach(function (L) {
+        var n = inC[L.a.id] ? L.a : inC[L.b.id] ? L.b : null; if (!n) return;
+        var o = n === L.a ? L.b : L.a; if (!pm[o.id]) return;
+        var d;
+        if (L.type === 'stud') { d = L.d; if (n === L.a) d = [-d[0], -d[1], -d[2]]; cand.push({ d: d, w: 3, o: o }); }
+        else if (L.type === 'round' || L.type === 'cross') {
+          var S = n.t === 'axle' || n.t === 'pin' ? n : o, ax = S.axis || wd(S, [1, 0, 0]);
+          skip[o.id + '|' + n.id] = 1;
+          [1, -1].forEach(function (sg) { cand.push({ d: [ax[0] * sg, ax[1] * sg, ax[2] * sg], w: 2, o: o, shaft: true }); });
+        } else if (L.type === 'tyre') { var az = wd(n, [0, 0, 1]); [1, -1].forEach(function (sg) { cand.push({ d: [az[0] * sg, az[1] * sg, az[2] * sg], w: 1, o: o, shaft: true }); }); }
+        else if (L.type === 'turn') cand.push({ d: wd(n, [0, n === L.a ? -1 : 1, 0]), w: 3, o: o });
+        else if (L.type === 'ball') cand.push({ d: norm(sub(n.p, o.p)), w: 1, o: o });
+        else if (L.type === 'worm' || L.type === 'mesh') {   /* шестерёнка без оси: опускаем её на соседнюю */
+          var ga = wd(o, [0, 0, 1]), v = sub(wp(n, 0, 0, 0), wp(o, 0, 0, 0)), t = dot(v, ga), rd = [v[0] - ga[0] * t, v[1] - ga[1] * t, v[2] - ga[2] * t];
+          skip[o.id + '|' + n.id] = 1;
+          if (len(rd) > 5) weak.push({ d: norm(rd), w: 1, o: o });
+        }
+      });
+      var fall = !cand.length; if (fall) cand = weak;
+      if (!cand.length) return null;
+      var best = null;
+      cand.forEach(function (c) {
+        var d = c.d, need = 0, lo = Math.min.apply(null, ps.map(function (P) { return range(P, d)[0]; }));
+        if (c.shaft) cand.forEach(function (e) { need = Math.max(need, range(e.o, d)[1] - lo); });
+        var size = Math.max.apply(null, ps.map(function (P) { return range(P, d)[1]; })) - lo;
+        var dist = fall ? 80 : c.shaft ? Math.min(Math.max(need + 14, 40), 190) : Math.min(Math.max(44, size * 0.55), 90);
+        var score = (clear(ps, placed, d, skip, dist) ? 100 : 0) + c.w * 4 - dist / 20 + (d[1] < -0.9 ? 3 : 0);
+        if (!best || score > best.score) best = { score: score, d: d, dist: dist };
+      });
+      return best.score > 60 ? { ids: ps.map(function (P) { return P.id; }), d: best.d, dist: best.dist } : false;
+    }
+    /* узел ни за что не держится, пока не поставят следующую деталь: ищем сторону, с которой он пройдёт */
+    function float(ids, map) {
+      var ps = ids.map(function (id) { return by[id]; }).filter(function (P) { return P && P.p; }), placed = Object.keys(map).map(function (id) { return by[id]; }).filter(function (P) { return P && P.p; }), out = [];
+      [[0, -1, 0], [0, 1, 0], [0, 0, -1], [0, 0, 1], [1, 0, 0], [-1, 0, 0]].some(function (d) {
+        if (!clear(ps, placed, d, {}, 90)) return false;
+        out.push({ ids: ps.map(function (P) { return P.id; }), d: d, dist: 90 }); return true;
+      });
+      return out;
+    }
+    /* где новые шестерёнки сцепляются — для увеличенной картинки */
+    function meshes(ids, map) {
+      var out = [];
+      links.forEach(function (L) {
+        if (L.type !== 'mesh' && L.type !== 'worm') return;
+        var na = ids.indexOf(L.a.id) >= 0, nb = ids.indexOf(L.b.id) >= 0;
+        if (!(na || nb) || !((na || map[L.a.id]) && (nb || map[L.b.id]))) return;
+        var a = wp(L.a, 0, 0, 0), b = wp(L.b, 0, 0, 0);
+        out.push({ at: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2], ids: [L.a.id, L.b.id] });
+      });
+      return out;
+    }
+    return model.steps.map(function (s) {
+      var ids = s.parts || [], map = typeof s.sub === 'string' ? (subs[s.sub] = subs[s.sub] || {}) : main, out;
+      if (s.attach) ids = Object.keys(subs[s.attach] || {}).concat(ids);
+      var mv = s.cable ? [] : moves(ids, map);
+      if (s.attach && !mv.length && Object.keys(map).length) mv = float(ids, map);
+      out = { moves: mv, mesh: s.cable || s.attach ? [] : meshes(ids, map) };
+      ids.forEach(function (id) { map[id] = 1; });
+      return out;
+    });
   }
 
   /* ---------- Гибкие детали ---------- */
@@ -580,23 +720,57 @@ var KIT = (function () {
     var by = {}, items = {};
     model.parts.forEach(function (q) { by[q.id] = q; });
     model.parts.forEach(function (q) { items[q.id] = item(q, by); });
-    var hub = model.parts.filter(function (q) { return q.part === '19071c01'; })[0];
+    var hub = model.parts.filter(function (q) { return q.part === '19071c01'; })[0], res = validate(model), pl = plan(model, res), subs = {};
+    Object.keys(items).forEach(function (id) { items[id].key = id; });
     return {
       title: model.title || 'Модель', key: model.key,
-      steps: model.steps.map(function (s) {
-        var o = { text: s.text, parts: (s.parts || []).map(function (id) { return items[id]; }).filter(Boolean) };
+      steps: model.steps.map(function (s, n) {
+        var o = { moves: pl[n].moves, mesh: pl[n].mesh, text: s.text, parts: (s.parts || []).map(function (id) { return items[id]; }).filter(Boolean) };
         if (s.cable && hub && by[s.cable]) { o.cable = by[s.cable].part; o.parts = cable(by[s.cable], hub, s.port || 1, s.via); }
-        if (typeof s.sub === 'string') o.sub = s.sub;
-        if (s.attach) o.attach = s.attach;
+        if (typeof s.sub === 'string') { o.sub = s.sub; subs[s.sub] = (subs[s.sub] || []).concat(o.parts); }
+        if (s.attach) { o.attach = s.attach; o.subParts = subs[s.attach] || []; }
         if (s.look) o.look = s.look;
         if (s.dir) o.dir = s.dir;
         return o;
       }),
       look: model.look && typeof model.look.lat === 'number' ? { lat: model.look.lat, lon: model.look.lon } : { lat: 28, lon: 145 },
-      how: model.how || '', program: model.program || '', blocks: model.blocks,
+      how: model.how || model.about || '', program: model.program || '', blocks: model.blocks, moving: movingIds(model, res), spins: spins(model, res), sensors: model.sensors,
       finish: [model.how, model.program].filter(Boolean).join(' '),
       ai: true
     };
+  }
+  /* какие детали крутит мотор — для страницы «Как это работает» */
+  function movingIds(model, res) {
+    var out = {};
+    if (res.info && res.info.driven) res.info.driven.forEach(function (d) { d.parts.forEach(function (id) { out[id] = d.speed; }); });
+    return out;
+  }
+  /* куда крутится каждая часть механизма: знак скорости вокруг оси вала. Точка касания двух шестерёнок движется одинаково */
+  function spins(model, res) {
+    var g = res.graph, out = [], bodies = {}, of = {};
+    if (!g || !res.info || !res.info.driven) return out;
+    res.info.driven.forEach(function (d, i) { bodies[i] = { parts: d.parts, speed: Math.abs(d.speed), dir: 0 }; d.parts.forEach(function (id) { of[id] = i; }); });
+    var ax = function (P) { return P.axis || wd(P, [0, 0, 1]); };
+    Object.keys(bodies).forEach(function (i) {
+      var b = bodies[i], S = b.parts.map(function (id) { return g.byId[id]; }).filter(function (P) { return P.t === 'axle'; })[0];
+      b.axis = S ? S.axis : [0, 1, 0]; b.at = S ? S.p0 : [0, 0, 0]; b.span = S ? S.span : [0, 0];
+      if (S && g.links.some(function (L) { return L.motor && (L.a === S || L.b === S); })) b.dir = 1;
+      b.names = b.parts.map(function (id) { return g.byId[id]; }).filter(function (P) { return P.t === 'gear' || P.t === 'worm'; }).map(function (P) { return { part: P.part, z: P.c.z || 1, t: P.t, kind: P.c.kind }; });
+    });
+    for (var n = 0; n < 4; n++) g.links.forEach(function (L) {
+      if (L.type !== 'mesh' && L.type !== 'belt') return;
+      var A = bodies[of[L.a.id]], B = bodies[of[L.b.id]]; if (!A || !B || !A.dir === !B.dir) return;
+      var P = L.a, Q = L.b; if (!A.dir) { var t = A; A = B; B = t; P = L.b; Q = L.a; }
+      if (L.type === 'belt') { B.dir = A.dir * (dot(A.axis, B.axis) < 0 ? -1 : 1); return; }
+      var cp = wp(P, 0, 0, 0), cq = wp(Q, 0, 0, 0), v = sub(cq, cp), c;
+      if (Math.abs(dot(ax2(P), ax2(Q))) > 0.9) c = add(cp, v, P.c.r / (P.c.r + Q.c.r));
+      else { var u = dot(v, ax2(Q)); c = add(cp, ax2(Q), u); }
+      var va = cross(A.axis, sub(c, cp)), vb = cross(B.axis, sub(c, cq));
+      B.dir = A.dir * (dot(va, vb) < 0 ? -1 : 1);
+    });
+    function ax2(P) { return wd(P, [0, 0, 1]); }
+    Object.keys(bodies).forEach(function (i) { out.push(bodies[i]); });
+    return out;
   }
   /* Модель генератора → формат Claude (для примеров в подсказке и тестов) */
   function fromBook(m) {
@@ -634,5 +808,5 @@ var KIT = (function () {
     return rows.join('\n');
   }
 
-  return { validate: validate, toBook: toBook, mmul: mmul, fromBook: fromBook, catalog: catalog, parseRot: parseRot, rotName: rotName, ROT: ROT, CAT: CAT, SET: SET, G: G };
+  return { validate: validate, plan: plan, toBook: toBook, mmul: mmul, fromBook: fromBook, catalog: catalog, parseRot: parseRot, rotName: rotName, ROT: ROT, CAT: CAT, SET: SET, G: G, COLOR_NAMES: COLOR_NAMES };
 })();

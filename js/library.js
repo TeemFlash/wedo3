@@ -29,6 +29,7 @@ var LIB = (function () {
       pos = [pos[0], pos[1] - this.y0 * 8, pos[2]];
       var q = { id: id, part: part, color: color, pos: pos.map(function (v) { return Math.round(v * 100) / 100; }), rot: rot };
       if (extra) for (var k in extra) q[k] = extra[k];
+      if (this.last) { q.g = this.last; this.last = null; }   /* координаты в сетке — из них делаются образцы для Claude */
       if (this.group) q.group = this.group;
       this.m.parts.push(q); this.cur.parts.push(id); return id;
     },
@@ -38,11 +39,13 @@ var LIB = (function () {
       [b[0], b[3]].forEach(function (X) { [b[1], b[4]].forEach(function (Y) { [b[2], b[5]].forEach(function (Z) {
         for (var i = 0; i < 3; i++) { var v = R[i * 3] * X + R[i * 3 + 1] * Y + R[i * 3 + 2] * Z; lo[i] = Math.min(lo[i], v); hi[i] = Math.max(hi[i], v); }
       }); }); });
+      this.last = [x, z, r3(h + this.y0), rot || 'I'];
       return this.put(part, color, [x * 20 - lo[0], -h * 8 - hi[1], z * 20 - lo[2]], rot || 'I', id);
     },
     /* всё, что на осях: (x, z) — центр в шипах, H — высота центра в LDU; dir — куда смотрит ось детали */
     a: function (part, color, x, z, H, dir, id, extra) {
       var t = KIT.CAT[part].t, map = t === 'axle' || t === 'pin' || t === 'reel' || part === '29219' ? DX : part === '32474' || t === 'beam' ? DY : DZ;
+      this.last = [x, z, r3(H / 8 + this.y0), dir];
       return this.put(part, color, [x * 20, -H, z * 20], map[dir], id, extra);
     },
     wheel: function (x, z, H, dir, tyre) { this.a('55982', C.WHITE, x, z, H, dir); this.a(tyre || '92402', C.BLACK, x, z, H, dir); },
@@ -62,5 +65,99 @@ var LIB = (function () {
     var m = M.m; m.key = key; m.look = d.look; m.how = d.how; m.program = typeof d.program === 'function' ? d.program(opts || {}) : d.program; m.blocks = d.blocks && d.blocks(opts || {});
     return m;
   }
-  return { def: def, hole: hole, get: get, all: function () { return ORDER.map(function (k) { return MODELS_[k]; }); }, info: function (k) { return MODELS_[k]; }, C: C };
+  function r3(v) { return Math.round(v * 1000) / 1000; }
+
+  /* ---------- Язык, на котором Claude описывает модель ----------
+     Та же сетка, что и в библиотеке: x, z в шипах, h в пластинах. Кирпичи задаются углом, детали на осях — центром. */
+  var ON_AXLE = { axle: 1, pin: 1, gear: 1, worm: 1, bush: 1, rim: 1, tyre: 1, reel: 1, joiner: 1, beam: 1 };
+  var FLEX = { belt: 1, string: 1 };
+  function onAxle(part) { var c = KIT.CAT[part]; return !!(c && ON_AXLE[c.t]); }
+  function toGrid(m) {
+    var skip = {}, look = m.look || { lat: 24, lon: 40 };
+    var parts = m.parts.filter(function (q) { if (!q.g) skip[q.id] = 1; return !!q.g; }).map(function (q) { return { id: q.id, part: q.part, color: q.color, x: q.g[0], z: q.g[1], h: q.g[2], rot: q.g[3] }; });
+    var steps = m.steps.map(function (s) {
+      return { text: s.text, parts: (s.parts || []).filter(function (id) { return !skip[id]; }), sub: typeof s.sub === 'string' ? s.sub : '', attach: s.attach || '', cable: s.cable || '', port: s.port || 0, below: !!(s.look && s.look.lat < 0) };
+    }).filter(function (s) { return s.parts.length || s.attach || s.cable; });
+    return { title: m.title, how: m.how || '', program: m.program || '', blocks: (m.blocks || []).map(function (r) { return r.map(function (b) { var a = typeof b === 'string' ? [b, null] : b; return { block: a[0], value: a[1] == null ? '' : String(a[1]) }; }); }),
+      look: { lat: look.lat, lon: look.lon }, swing: (m.swing || []).map(function (w) { return { part: w.part, from: w.from, to: w.to }; }), parts: parts, steps: steps };
+  }
+  function fromGrid(t) {
+    var M = new Builder(String(t.title || 'Модель')), bad = [];
+    M.cur = { parts: [] };
+    (t.parts || []).forEach(function (q) {
+      var c = KIT.CAT[q.part], dir = /^[+-][xyz]$/.test(q.rot);
+      if (!c || !KIT.G[q.part] || FLEX[c.t]) { bad.push(q.id + ': детали «' + q.part + '» нет в справочнике.'); return; }
+      if (![q.x, q.z, q.h].every(function (v) { return typeof v === 'number' && isFinite(v); })) { bad.push(q.id + ': x, z и h должны быть числами.'); return; }
+      if (onAxle(q.part) !== dir) { bad.push(q.id + ' (' + c.d + '): поворот «' + q.rot + '» не подходит. ' + (onAxle(q.part) ? 'Для деталей на осях rot — направление оси: +x, -x, +z, -z, +y или -y.' : 'Для этой детали rot — I, Y90, Y180, Y270 или другой поворот из списка.')); return; }
+      if (!dir && !KIT.parseRot(q.rot)) { bad.push(q.id + ': непонятный поворот «' + q.rot + '».'); return; }
+      if (dir) M.a(q.part, q.color, q.x, q.z, q.h * 8, q.rot, q.id); else M.b(q.part, q.color, q.x, q.z, q.h, q.rot, q.id);
+    });
+    var m = M.m, look = t.look && typeof t.look.lat === 'number' && typeof t.look.lon === 'number' ? { lat: t.look.lat, lon: t.look.lon } : { lat: 24, lon: 40 };
+    m.look = look; m.how = t.how || ''; m.program = t.program || '';
+    m.swing = (t.swing || []).filter(function (w) { return w && w.part; });
+    m.steps = (t.steps || []).map(function (s) {
+      var o = { text: s.text || '', parts: s.parts || [] };
+      if (s.sub) o.sub = s.sub; if (s.attach) o.attach = s.attach;
+      if (s.cable) { o.cable = s.cable; o.port = s.port === -1 ? -1 : 1; o.parts = []; }
+      if (s.below) o.look = { lat: -24, lon: look.lon };
+      return o;
+    });
+    m.blocks = blocks(t.blocks); m.bad = bad;
+    return m;
+  }
+  /* программа: [{block, value}] → формат W.EXAMPLES; незнакомые блоки пропускаем */
+  function blocks(rows) {
+    if (!Array.isArray(rows) || typeof W === 'undefined') return null;
+    var out = rows.map(function (r) {
+      return (r || []).map(function (b) {
+        var d = b && W.BLOCKS[b.block], p = d && d.param; if (!d) return null;
+        if (!p) return [b.block, null];
+        var v = String(b.value == null ? '' : b.value).replace(',', '.'), n = parseFloat(v);
+        if (p.kind === 'num') return [b.block, isFinite(n) ? Math.min(p.max, Math.max(p.min, n)) : p.def];
+        if (p.kind === 'color') return [b.block, W.COLORS[n] ? n : p.def];
+        if (p.kind === 'note') return [b.block, W.NOTES[n] ? n : p.def];
+        if (p.kind === 'tilt') return [b.block, W.TILTS.some(function (t) { return t.id === v; }) ? v : p.def];
+        return [b.block, v === 'ccw' ? 'ccw' : 'cw'];
+      }).filter(Boolean);
+    }).filter(function (r) { return r.length > 1; });
+    return out.length ? out : null;
+  }
+  /* справочник деталей в сетке: размеры при повороте I, шипы и отверстия — от угла детали */
+  function catalog() {
+    var rows = [];
+    Object.keys(KIT.CAT).forEach(function (id) {
+      var g = KIT.G[id], c = KIT.CAT[id]; if (!g || FLEX[c.t]) return;
+      var cols = Object.keys(KIT.SET).filter(function (k) { return k.split(':')[0] === id; }).map(function (k) { var col = k.split(':')[1]; return col + ' ' + (KIT.COLOR_NAMES[col] || '') + ' ×' + KIT.SET[k]; });
+      if (!cols.length) return;
+      var s = id + ' — ' + c.d + '. Цвета: ' + cols.join(', ') + '.', b = NOM[id] || g.b, ax = 'xyz';
+      if (onAxle(id)) {
+        if (c.t === 'axle' || c.t === 'pin') s += ' Длина ' + r3((g.b[3] - g.b[0]) / 20) + ' шипа.';
+        else {
+          var i = c.t === 'reel' ? 0 : c.t === 'beam' ? 1 : 2, o = (i + 1) % 3;
+          s += ' Толщина вдоль оси ' + r3((g.b[i + 3] - g.b[i]) / 20) + ' шипа, наружный радиус ' + r3((g.b[o + 3] - g.b[o]) / 40) + ' шипа.';
+          if (c.t === 'gear') s += ' Делительный радиус ' + r3(c.r / 20) + ' шипа (' + r3(c.r / 8) + ' пластины).';
+        }
+        rows.push(s); return;
+      }
+      var rel = function (p) { return '(' + r3((p[0] - b[0]) / 20) + '; ' + r3((p[2] - b[2]) / 20) + '; ' + r3((b[4] - p[1]) / 8) + ')'; };
+      var wx = (b[3] - b[0]) / 20, wz = (b[5] - b[2]) / 20, wh = (b[4] - b[1]) / 8;
+      s += ' Размер ' + r3(wx) + '×' + r3(wz) + ' (x×z), высота ' + r3(wh) + '.';
+      var full = g.s.length === Math.round(wx * wz) && g.s.every(function (p) { return Math.abs(p[1] - b[1]) < 0.6; });
+      s += full ? ' Шипы сверху везде.' : g.s.length ? ' Шипы (x; z; h): ' + g.s.map(rel).join(' ') + '.' : ' Сверху шипов нет.';
+      if (g.s2 && g.s2.length) s += ' Боковые шипы: ' + g.s2.map(function (p) { var d = p.slice(3), q = d.map(Math.abs).indexOf(1); return rel(p) + ' в сторону ' + (d[q] * (q === 1 ? -1 : 1) < 0 ? '-' : '+') + ax[q]; }).join(', ') + '.';
+      if (g.h && g.h.length) s += ' Отверстия (x; z; h): ' + g.h.map(function (h) { return (h[4] === 'x' ? 'КРЕСТОВОЕ ' : '') + rel(h) + ' вдоль ' + ax[h[3]]; }).join(', ') + '.';
+      rows.push(s);
+    });
+    return rows.join('\n');
+  }
+  /* какая готовая модель ближе всего к словам запроса */
+  function find(text) {
+    var t = ' ' + String(text).toLowerCase().replace(/ё/g, 'е') + ' ', best = null, top = 0;
+    ORDER.forEach(function (k) {
+      var n = 0; MODELS_[k].words.forEach(function (w, i) { if (new RegExp('[^а-яa-z]' + w.replace(/ё/g, 'е')).test(t)) n += 3 - Math.min(i, 8) * 0.15; });
+      if (n > top) { top = n; best = k; }
+    });
+    return best;
+  }
+  return { toGrid: toGrid, fromGrid: fromGrid, catalog: catalog, onAxle: onAxle, find: find, def: def, hole: hole, get: get, all: function () { return ORDER.map(function (k) { return MODELS_[k]; }); }, info: function (k) { return MODELS_[k]; }, C: C };
 })();

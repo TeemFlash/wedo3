@@ -243,6 +243,7 @@
     var bf = bounds(fit, rv), ba = bounds(all, rv);
     if (opts.fitExtra) opts.fitExtra.forEach(function (p) { var v = rv(p); for (var j = 0; j < 2; j++) { bf[j] = Math.min(bf[j], v[j]); bf[j + 3] = Math.max(bf[j + 3], v[j]); } });
     var gy = opts.ground ? Math.max.apply(null, all.map(function (p) { return p[1]; })) : 0;
+    if (opts.center) { var c0 = rv(opts.center), r0 = opts.radius || 50; bf = [c0[0] - r0, c0[1] - r0, 0, c0[0] + r0, c0[1] + r0, 0]; }
     var pad = opts.pad == null ? 0.06 : opts.pad;
     var cx = (bf[0] + bf[3]) / 2, cy = (bf[1] + bf[4]) / 2, w = bf[3] - bf[0], h = bf[4] - bf[1];
     var scale = Math.min(W * (1 - 2 * pad) / Math.max(w, 1), Hh * (1 - 2 * pad) / Math.max(h, 1));
@@ -254,6 +255,7 @@
     var sx = 2 * scale / W, sy = 2 * scale / Hh;
     var Pm = new Float32Array([sx, 0, 0, 0, 0, sy, 0, 0, 0, 0, 2 / zr, 0, -cx * sx, -cy * sy, -(zn + zf) / zr, 1]);
     this.project = function (p) { var v = ap(R, p); return [W / 2 + (v[0] - cx) * scale, Hh / 2 - (v[1] - cy) * scale]; };
+    this.box = [W / 2 + (bf[0] - cx) * scale, Hh / 2 - (bf[4] - cy) * scale, W / 2 + (bf[3] - cx) * scale, Hh / 2 - (bf[1] - cy) * scale];   /* где на картинке сама модель */
     /* свет: сверху-слева-спереди в координатах вида */
     var L = norm([-0.42, 0.80, -0.50]), U = norm(cross([0, 0, 1], L)), Q = cross(L, U);
     var bl = bounds(all, function (p) { var v = ap(R, p); return [dot(v, U), dot(v, Q), -dot(v, L)]; });
@@ -309,7 +311,7 @@
         list.forEach(function (d) {
           if (!d.g[q[1]]) return;
           var c = LD.rgb(LD.colorOf(d.it.color)[1]);
-          gl.uniform4f(u.col, c[0], c[1], c[2], op * (d.it.ghost ? 0.3 : 1));
+          gl.uniform4f(u.col, c[0], c[1], c[2], op * (d.it.ghost ? 0.3 : d.it.alpha ? 0.6 : 1));
           gl.uniformMatrix4fv(u.W, false, d.w); gl.bindVertexArray(d.g[q[1]]); gl.drawArrays(gl.LINES, 0, d.g[q[2]]);
         });
       });
@@ -331,7 +333,7 @@
     draw.forEach(function (d) { if (d.g.tmp) { d.g.bufs.forEach(function (b) { gl.deleteBuffer(b); }); [d.g.tv, d.g.lv, d.g.cv].forEach(function (v) { if (v) gl.deleteVertexArray(v); }); } });
     return cv;
   };
-  function alpha(it) { return LD.colorOf(it.color)[3] || 0; }
+  function alpha(it) { return it.alpha || LD.colorOf(it.color)[3] || 0; }
   /* мягкая тень на столе */
   Renderer.prototype.ground = function (all, y, V, Pm, S) {
     var gl = this.gl, b = [1e9, 1e9, -1e9, -1e9];
@@ -357,7 +359,7 @@
     var out = document.createElement('canvas');
     out.width = src.width; out.height = src.height;
     out.getContext('2d').drawImage(src, 0, 0);
-    out.scale = shared.lastScale; out.project = shared.project;
+    out.scale = shared.lastScale; out.project = shared.project; out.box = shared.box;
     return out;
   };
 })(LD);
