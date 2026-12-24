@@ -12,7 +12,7 @@
   };
   function kicon(n, s) { return '<svg class="ico" width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + KIND_ICON[n] + '</svg>'; }
 
-  var S = { kind: 'bench', opts: {}, imported: null, ai: null, pages: [], title: '', token: 0, busy: false };
+  var S = { lib: 'dumper', kind: 'bench', opts: { dist: true }, imported: null, ai: null, pages: [], title: '', token: 0, busy: false };
 
   function toast(t, ms) {
     var el = $('#toast'); el.textContent = t; el.classList.add('on');
@@ -21,12 +21,15 @@
 
   /* ---------- Левая панель ---------- */
   function renderKinds() {
-    var html = MODELS.KINDS.map(function (k) {
-      var on = !S.imported && !S.ai && S.kind === k.id;
-      return '<button type="button" class="kind' + (on ? ' on' : '') + '" role="radio" aria-checked="' + on + '" data-kind="' + k.id + '">' + kicon(k.id, 34) + '<span>' + k.name + '</span></button>';
+    var own = S.imported || S.ai;
+    var html = LIB.all().map(function (d) {
+      var on = !own && S.lib === d.key;
+      return '<button type="button" class="kind pic' + (on ? ' on' : '') + '" role="radio" aria-checked="' + on + '" data-lib="' + d.key + '"><img alt="" src="icons/lib/' + d.key + '.webp"><span>' + d.name + '</span></button>';
     }).join('');
-    if (S.ai) html += '<button type="button" class="kind on" role="radio" aria-checked="true">' + kicon('ai', 34) + '<span>От Claude</span></button>';
-    if (S.imported) html += '<button type="button" class="kind on" role="radio" aria-checked="true">' + kicon('file', 34) + '<span>Своя модель</span></button>';
+    var bench = !own && !S.lib;
+    html += '<button type="button" class="kind' + (bench ? ' on' : '') + '" role="radio" aria-checked="' + bench + '" data-kind="bench">' + kicon('bench', 40) + '<span>Передача</span></button>';
+    if (S.ai) html += '<button type="button" class="kind on" role="radio" aria-checked="true">' + kicon('ai', 40) + '<span>От Claude</span></button>';
+    if (S.imported) html += '<button type="button" class="kind on" role="radio" aria-checked="true">' + kicon('file', 40) + '<span>Из файла</span></button>';
     $('#kinds').innerHTML = html;
   }
   function curOpts() {
@@ -46,6 +49,13 @@
     }
     if (S.imported) {
       $('#bopts').innerHTML = '<div class="bopt"><span class="bopt-l">Файл</span><p class="bfile">' + esc(S.imported.name) + ' · ' + S.imported.items.length + ' деталей</p></div>';
+      return;
+    }
+    if (S.lib) {
+      var d = LIB.info(S.lib), on = !!S.opts.dist;
+      $('#bopts').innerHTML = '<div class="bopt"><span class="bopt-l">' + esc(d.title) + '</span><p class="bfile">' + esc(d.about) + '</p></div>' +
+        '<div class="bopt"><span class="bopt-l">Электроника</span><div class="bchips"><span class="bchip fixed">Смартхаб</span><span class="bchip fixed">Мотор</span>' +
+        '<button type="button" class="bchip tog' + (on ? ' on' : '') + '" aria-pressed="' + on + '" data-toggle="dist"><i class="tick">' + (on ? W.icon('check', 18) : '') + '</i>Датчик расстояния</button></div></div>';
       return;
     }
     var k = MODELS.kind(S.kind), o = curOpts();
@@ -76,23 +86,22 @@
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
 
   /* ---------- Генерация ---------- */
-  function src() { return S.ai ? { ai: S.ai.model } : S.imported ? { ldr: S.imported.ldr, name: S.imported.name } : { kind: S.kind, opts: curOpts() }; }
+  function src() { return S.ai ? { ai: S.ai.model } : S.imported ? { ldr: S.imported.ldr, name: S.imported.name } : S.lib ? { lib: S.lib, opts: { dist: !!S.opts.dist } } : { kind: S.kind, opts: curOpts() }; }
   function setStatus(t, busy) {
     $('#bstatus').innerHTML = t ? '<span class="bspin' + (busy ? ' on' : '') + '"></span>' + esc(t) : '';
   }
+  function clearPages() { $('#pages').innerHTML = ''; BOOK.release(S.pages); S.pages = []; $('#btnPdf').disabled = true; $('#btnSave').disabled = true; }
   function generate() {
     var token = ++S.token;
-    S.pages = []; $('#btnPdf').disabled = true; $('#btnSave').disabled = true;
-    $('#pages').innerHTML = '';
+    clearPages();
     setStatus('Собираю модель…', true);
     var stale = function () { return token !== S.token; };
     return BOOK.make(src(), {
       stale: stale,
       onProgress: function (i, n) { setStatus('Рисую страницы: ' + i + ' из ' + n, true); },
-      onPage: show
+      onPage: function (p, n) { if (stale()) BOOK.release([p]); else show(p, n); }
     }).then(function (r) {
       if (!r || stale()) return;
-      document.querySelectorAll('#pages canvas').forEach(function (cv, k) { cv.getContext('2d').drawImage(r.pages[k].c, 0, 0, cv.width, cv.height); });
       S.pages = r.pages; S.title = r.model.title;
       $('#btnPdf').disabled = false; $('#btnSave').disabled = false;
       setStatus(r.steps + ' ' + BOOK.plural(r.steps, 'шаг', 'шага', 'шагов') + ', ' + r.count + ' ' + BOOK.plural(r.count, 'деталь', 'детали', 'деталей') +
@@ -103,12 +112,9 @@
     });
   }
   function show(p, n) {
-    var cv = document.createElement('canvas');
-    cv.width = 877; cv.height = 620;
-    cv.className = 'pg';
-    cv.setAttribute('aria-label', 'Страница ' + n);
-    cv.getContext('2d').drawImage(p.c, 0, 0, cv.width, cv.height);
-    $('#pages').appendChild(cv);
+    var im = document.createElement('img');
+    im.className = 'pg'; im.width = p.w; im.height = p.h; im.alt = 'Страница ' + n; im.src = p.url; im.decoding = 'async'; im.loading = 'lazy';
+    $('#pages').appendChild(im);
   }
   var regenT = null;
   function regen() { clearTimeout(regenT); regenT = setTimeout(generate, 250); }
@@ -118,15 +124,11 @@
     if (!S.pages.length) return;
     $('#btnPdf').disabled = true;
     setStatus('Готовлю PDF…', true);
-    setTimeout(function () {
-      try {
-        var blob = BOOK.pdf(S.pages, S.title);
-        BOOK.remember(src(), S.title);
-        setStatus('PDF готов: ' + S.pages.length + ' ' + BOOK.plural(S.pages.length, 'страница', 'страницы', 'страниц') + ', ' + Math.round(blob.size / 1024) + ' КБ. Инструкция сохранена в «Мои инструкции».', false);
-        toast('PDF скачан');
-      } catch (e) { setStatus('Не получилось сделать PDF: ' + e.message, false); }
-      $('#btnPdf').disabled = false;
-    }, 30);
+    BOOK.pdf(S.pages, S.title).then(function (blob) {
+      BOOK.remember(src(), S.title);
+      setStatus('PDF готов: ' + S.pages.length + ' ' + BOOK.plural(S.pages.length, 'страница', 'страницы', 'страниц') + ', ' + (blob.size / 1048576).toFixed(1).replace('.', ',') + ' МБ. Инструкция сохранена в «Мои инструкции».', false);
+      toast('PDF скачан');
+    }).catch(function (e) { setStatus('Не получилось сделать PDF: ' + e.message, false); }).then(function () { $('#btnPdf').disabled = false; });
   }
   function saveMine() {
     if (!S.pages.length) return;
@@ -153,29 +155,37 @@
   /* ---------- Случайная модель ---------- */
   function pick(a) { return a[Math.floor(Math.random() * a.length)]; }
   function randomModel() {
-    var k = pick(MODELS.KINDS);
-    S.imported = null; S.ai = null; S.kind = k.id; S.opts = {};
-    k.opts.forEach(function (op) {
-      if (op.type === 'toggles') op.items.forEach(function (it) { S.opts[it[0]] = Math.random() < 0.6; });
-      else S.opts[op.key] = op.type === 'color' ? pick(MODELS.PALETTE) : pick(op.items)[0];
-    });
+    S.imported = null; S.ai = null;
+    S.lib = pick(LIB.all().filter(function (d) { return d.key !== S.lib; })).key; S.opts = { dist: Math.random() < 0.7 };
     renderKinds(); renderOpts(); generate();
   }
 
   /* ---------- Claude собирает модель ---------- */
+  /* как модель выглядит спереди и сзади — Claude смотрит на неё перед тем, как закончить */
+  function picture(model) {
+    var b = KIT.toBook(model), all = [].concat.apply([], b.steps.map(function (s) { return s.parts; }));
+    return LD.loadAll(all.filter(function (it) { return !it.path; }).map(function (it) { return it.id; })).then(function (P) {
+      return [0, 180].map(function (turn) {
+        var im = LD.snapshot(all.filter(function (it) { return it.path || P[it.id]; }), P, { width: 900, height: 700, lat: b.look.lat, lon: b.look.lon + turn, pad: 0.05, ground: true });
+        var c = document.createElement('canvas'); c.width = 900; c.height = 700;
+        var g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 900, 700); g.drawImage(im, 0, 0);
+        return c.toDataURL('image/jpeg', 0.85).split(',')[1];
+      });
+    });
+  }
   var aiCtl = null;
   function askClaude(text) {
     if (aiCtl) aiCtl.abort();
     var ctl = aiCtl = new AbortController(), token = ++S.token;
-    S.pages = []; $('#btnPdf').disabled = true; $('#btnSave').disabled = true; $('#pages').innerHTML = '';
+    clearPages();
     $('.ask-go').disabled = true;
-    $('#askHint').innerHTML = 'Claude собирает «' + esc(text) + '». Это займёт пару минут. <button type="button" class="linkbtn" id="aiStop">Остановить</button>';
+    $('#askHint').innerHTML = 'Claude собирает «' + esc(text) + '». Сложная модель занимает несколько минут. <button type="button" class="linkbtn" id="aiStop">Остановить</button>';
     $('#askHint').classList.remove('warn');
     var done = function () { if (aiCtl === ctl) aiCtl = null; $('.ask-go').disabled = false; };
-    AI.generate(text, { signal: ctl.signal, onStatus: function (t) { if (token === S.token) setStatus(t, true); } }).then(function (r) {
+    AI.generate(text, { signal: ctl.signal, picture: picture, onStatus: function (t) { if (token === S.token) setStatus(t, true); } }).then(function (r) {
       done(); if (token !== S.token) return;
       S.ai = { model: r.model, check: r.check, request: text }; S.imported = null;
-      $('#askHint').textContent = 'Claude собрал модель' + (r.rounds > 1 ? ' с ' + r.rounds + '-й попытки' : '') + ' и она прошла проверку сайта.';
+      $('#askHint').textContent = 'Claude собрал модель' + (r.rounds > 1 ? ' с ' + r.rounds + '-й попытки' : '') + ', и она прошла проверку сайта.';
       renderKinds(); renderOpts(); generate();
     }, function (e) {
       done(); if (token !== S.token) return;
@@ -190,8 +200,8 @@
     });
   }
   function askHint() {
-    return AI.hasKey() ? 'Напиши, что собрать, — Claude придумает модель из набора WeDo 2.0 и инструкцию к ней.' :
-      'Напиши словами или выбери модель ниже. Чтобы Claude собирал любые модели, добавь ключ в <a href="settings.html">Настройках</a>.';
+    return AI.hasKey() ? 'Напиши, что собрать. Claude придумает модель из набора WeDo 2.0 и инструкцию к ней.' :
+      'Напиши словами или выбери модель ниже. Чтобы собирать что угодно, добавь ключ Claude в <a href="settings.html">Настройках</a>.';
   }
 
   /* смена передачи меняет механизм — название из запроса больше не подходит */
@@ -206,40 +216,47 @@
     $('#btnImport').innerHTML = W.icon('folder', 24) + '<span>Своя модель</span>';
     document.querySelector('.ask-go').innerHTML = W.icon('right', 28);
     var q = new URLSearchParams(location.search);
-    if (q.get('kind') && MODELS.has(q.get('kind'))) {
+    if (q.get('lib') && LIB.info(q.get('lib'))) { S.lib = q.get('lib'); S.opts = { dist: q.get('dist') !== '0' }; }
+    else if (q.get('kind') && MODELS.has(q.get('kind'))) {
       var qo = {};
       try { qo = JSON.parse(q.get('o') || '{}'); } catch (e) { qo = {}; }
       var nk = MODELS.normalize(q.get('kind'), qo);
-      S.kind = nk.kind; S.opts = nk.opts;
+      S.lib = null; S.kind = nk.kind; S.opts = nk.opts;
     }
     renderKinds(); renderOpts();
     $('#askHint').innerHTML = askHint();
-    if (AI.hasKey()) $('#askText').placeholder = 'например: мельница, которая крутится от руки над датчиком';
+    if (AI.hasKey()) $('#askText').placeholder = 'например: дракон, который машет хвостом';
     $('#askHint').addEventListener('click', function (e) { if (e.target.id === 'aiStop' && aiCtl) { aiCtl.abort(); S.token++; aiCtl = null; $('.ask-go').disabled = false; setStatus('', false); $('#askHint').textContent = 'Остановлено.'; } });
 
     $('#ask').addEventListener('submit', function (e) {
       e.preventDefault();
       var t = $('#askText').value.trim(); if (!t) return;
       if (AI.hasKey()) { askClaude(t); if (document.activeElement) document.activeElement.blur(); return; }
-      var r = MODELS.parseRequest(t);
-      if (!r) { $('#askHint').textContent = 'Не понял, что собрать. Попробуй: «карусель», «кран», «вентилятор», «трактор», «двойная понижающая передача». Или открой свою модель из файла.'; $('#askHint').classList.add('warn'); return; }
-      $('#askHint').textContent = 'Собираю' + (r.opts.title ? ' «' + r.opts.title + '»' : '') + ': ' + MODELS.describe(r.kind, MODELS.build(r.kind, r.opts).opts) + '. Можно поменять ниже.';
-      $('#askHint').classList.remove('warn');
-      S.imported = null; S.ai = null; S.kind = r.kind; S.opts = r.opts;
+      var dist = !/без\s+(датчик|сенсор)/i.test(t), hint = $('#askHint'), key = LIB.find(t), r = key ? null : MODELS.parseRequest(t);
+      if (r && r.kind !== 'bench') { r = null; key = 'rover'; }
+      if (!key && !r) {
+        hint.innerHTML = 'Такой модели у меня пока нет. Есть ' + LIB.all().map(function (d) { return d.name.toLowerCase(); }).join(', ') + '. Чтобы собирать что угодно, добавь ключ Claude в <a href="settings.html">Настройках</a>.';
+        hint.classList.add('warn'); return;
+      }
+      hint.classList.remove('warn');
+      S.imported = null; S.ai = null;
+      if (key) { S.lib = key; S.opts = { dist: dist }; hint.textContent = 'Ближе всего к запросу — «' + LIB.info(key).title + '»' + (dist ? ' с датчиком расстояния.' : ' без датчиков.'); }
+      else { S.lib = null; S.kind = r.kind; S.opts = r.opts; hint.textContent = 'Собираю учебный стенд: ' + MODELS.describe(r.kind, MODELS.build(r.kind, r.opts).opts) + '.'; }
       renderKinds(); renderOpts(); generate();
       if (document.activeElement) document.activeElement.blur();
     });
     $('#kinds').addEventListener('click', function (e) {
-      var b = e.target.closest('[data-kind]'); if (!b) return;
-      if (b.dataset.kind === S.kind && !S.imported && !S.ai) return;
-      S.imported = null; S.ai = null; S.kind = b.dataset.kind; S.opts = {};
+      var b = e.target.closest('[data-kind], [data-lib]'); if (!b) return;
+      var lib = b.dataset.lib || null;
+      if (lib === S.lib && !S.imported && !S.ai) return;
+      S.imported = null; S.ai = null; S.lib = lib; S.opts = lib ? { dist: true } : {};
       renderKinds(); renderOpts(); generate();
     });
     $('#bopts').addEventListener('click', function (e) {
       if (e.target.closest('#aiAgain') && S.ai) { askClaude(S.ai.request + ' (другой вариант, не такой, как раньше)'); return; }
       var tg = e.target.closest('[data-toggle]');
       if (e.target.closest('[data-key]') && b0(e)) delete S.opts.title;
-      if (tg) { var key = tg.dataset.toggle; S.opts[key] = !curOpts()[key]; renderOpts(); regen(); return; }
+      if (tg) { var key = tg.dataset.toggle; S.opts[key] = S.lib ? !S.opts[key] : !curOpts()[key]; renderOpts(); regen(); return; }
       var b = e.target.closest('[data-key]'); if (!b) return;
       var v = b.classList.contains('bswb') ? +b.dataset.val : JSON.parse(b.dataset.val);
       S.opts[b.dataset.key] = v;

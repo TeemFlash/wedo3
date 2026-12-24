@@ -36,6 +36,9 @@ a.tbtn { text-decoration: none; color: inherit; }
   font-weight: 900; font-size: 16px;
 }
 .kind.on { background: var(--ink); color: #fff; }
+.kinds .kind { height: 116px; font-size: 15px; gap: 2px; padding: 6px; }
+.kind.pic img { width: 100%; height: 76px; object-fit: contain; }
+.bchip.fixed { display: inline-flex; align-items: center; color: var(--ink-2); }
 .bopts { display: flex; flex-direction: column; gap: 14px; }
 .bopt-l { display: block; font-weight: 900; font-size: 16px; color: var(--ink-2); margin-bottom: 6px; }
 .bsw { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
@@ -72,6 +75,9 @@ a.tbtn { text-decoration: none; color: inherit; }
 }
 @media (max-width: 520px) {
   .btitle { display: none; }
+  .bapp .top { flex-wrap: nowrap; }
+  .bapp #btnBack span, .bapp #btnSave span { display: none; }
+  .bapp .tbtn.pdf { padding: 0 16px; }
 }
 .linkbtn { display: inline; padding: 0; background: none; border: 0; font: inherit; font-weight: 800; color: inherit; text-decoration: underline; cursor: pointer; }
 .ask-hint a { color: inherit; font-weight: 800; }

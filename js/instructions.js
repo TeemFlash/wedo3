@@ -2,18 +2,20 @@
 (function () {
   'use strict';
   var $ = function (s) { return document.querySelector(s); };
-  var READY = [
+  var READY = LIB.all().map(function (d) {
+    var m = LIB.get(d.key, { dist: true }), n = m.parts.length, k = m.steps.length;
+    return { title: d.title, note: d.short, meta: n + ' ' + BOOK.plural(n, 'деталь', 'детали', 'деталей') + ' · ' + k + ' ' + BOOK.plural(k, 'шаг', 'шага', 'шагов'), pic: 'icons/lib/' + d.key + '.webp', src: { lib: d.key, opts: { dist: true } } };
+  });
+  var SMALL = [
     { title: 'Понижающая передача', note: 'Колесо медленнее мотора, но сильнее', src: { kind: 'bench', opts: { drive: 'down', dist: true } } },
     { title: 'Двойная понижающая', note: 'В 9 раз медленнее мотора', src: { kind: 'bench', opts: { drive: 'double', dist: false } } },
-    { title: 'Вентилятор', note: 'Повышающая передача', src: { kind: 'bench', opts: { drive: 'up', dist: true } } },
-    { title: 'Промежуточная шестерёнка', note: 'Колесо крутится в ту же сторону', src: { kind: 'bench', opts: { drive: 'idler', dist: false, tilt: true } } },
-    { title: 'Карусель', note: 'Конические шестерёнки, поворот на 90°', src: { kind: 'bench', opts: { drive: 'bevel', dist: true } } },
-    { title: 'Подъёмный кран', note: 'Червячная передача, пульт наклона', src: { kind: 'bench', opts: { drive: 'worm', dist: false, tilt: true } } },
-    { title: 'Машинка-разведчик', note: 'Останавливается перед стеной', src: { kind: 'car', opts: { drive: 'direct', dist: true } } },
-    { title: 'Трактор', note: 'Понижающий привод через шестерёнки', src: { kind: 'car', opts: { drive: 'down', dist: false, tilt: true } } },
-    { title: 'Гоночная машинка', note: 'Повышающий привод', src: { kind: 'car', opts: { drive: 'up', dist: true } } }
+    { title: 'Повышающая передача', note: 'Колесо быстрее мотора', src: { kind: 'bench', opts: { drive: 'up', dist: true } } },
+    { title: 'Промежуточная шестерёнка', note: 'Колесо крутится в ту же сторону', src: { kind: 'bench', opts: { drive: 'idler', dist: false } } },
+    { title: 'Конические шестерёнки', note: 'Поворот вращения на 90°', src: { kind: 'bench', opts: { drive: 'bevel', dist: true } } },
+    { title: 'Червячная передача', note: 'Очень медленно и сильно', src: { kind: 'bench', opts: { drive: 'worm', dist: false } } }
   ];
-  READY.forEach(function (r) { r.src.opts.title = r.title; });
+  SMALL.forEach(function (r) { r.src.opts.title = r.title; });
+  var LISTS = { ready: READY, small: SMALL };
 
   function toast(t, ms) {
     var el = $('#toast'); el.textContent = t; el.classList.add('on');
@@ -29,15 +31,16 @@
   var picQueue = [];
   function card(item, i, list) {
     return '<button type="button" class="card" data-list="' + list + '" data-i="' + i + '">' +
-      '<span class="pic" data-pic="' + list + i + '"></span><b>' + esc(item.title) + '</b><small>' + esc(item.note || when(item.at)) + '</small>' +
+      '<span class="pic" data-pic="' + list + i + '">' + (item.pic ? '<img alt="" src="' + item.pic + '">' : '') + '</span><b>' + esc(item.title) + '</b><small>' + esc(item.note || when(item.at)) + '</small>' +
+      (item.meta ? '<small class="meta">' + item.meta + '</small>' : '') +
       (list === 'mine' ? '<span class="del" role="button" tabindex="0" data-del="' + i + '" aria-label="Удалить">' + W.icon('trash', 22) + '</span>' : '') + '</button>';
   }
   function render() {
     var mine = BOOK.mine();
     $('#mine').innerHTML = mine.length ? mine.map(function (m, i) { return card(m, i, 'mine'); }).join('') :
       '<p class="empty">Пока пусто. Открой <a href="build.html">генератор</a>, придумай модель и скачай PDF — она появится здесь.</p>';
-    $('#ready').innerHTML = READY.map(function (r, i) { return card(r, i, 'ready'); }).join('');
-    picQueue = mine.map(function (m, i) { return ['mine' + i, m.src]; }).concat(READY.map(function (r, i) { return ['ready' + i, r.src]; }));
+    Object.keys(LISTS).forEach(function (k) { $('#' + k).innerHTML = LISTS[k].map(function (r, i) { return card(r, i, k); }).join(''); });
+    picQueue = mine.map(function (m, i) { return ['mine' + i, m.src]; }).concat(SMALL.map(function (r, i) { return ['small' + i, r.src]; }));
     pics();
   }
   /* картинки рисуются по одной, чтобы страница не подвисала */
@@ -56,19 +59,20 @@
   var V = { pages: [], i: 0, token: 0, title: '', src: null };
   function open(item) {
     var token = ++V.token;
-    V.pages = []; V.i = 0; V.title = item.title; V.src = item.src;
+    BOOK.release(V.pages); V.pages = []; V.i = 0; V.title = item.title; V.src = item.src;
     $('#viewer').hidden = false;
     $('#vTitle').textContent = item.title;
     $('#vPdf').disabled = true;
-    $('#vCanvas').hidden = true;
-    $('#vEdit').hidden = !item.src.kind;
-    if (item.src.kind) $('#vEdit').href = 'build.html?kind=' + item.src.kind + '&o=' + encodeURIComponent(JSON.stringify(item.src.opts || {}));
+    $('#vPage').hidden = true;
+    $('#vEdit').hidden = !(item.src.kind || item.src.lib);
+    if (item.src.lib) $('#vEdit').href = 'build.html?lib=' + item.src.lib + '&dist=' + (item.src.opts && item.src.opts.dist ? 1 : 0);
+    else if (item.src.kind) $('#vEdit').href = 'build.html?kind=' + item.src.kind + '&o=' + encodeURIComponent(JSON.stringify(item.src.opts || {}));
     $('#vStatus').textContent = 'Готовлю инструкцию…';
     upd();
     BOOK.make(item.src, {
       stale: function () { return token !== V.token; },
       onProgress: function (i, n) { if (!V.pages.length) $('#vStatus').textContent = 'Рисую страницы: ' + i + ' из ' + n; },
-      onPage: function (p) { V.pages.push(p); if (V.pages.length === 1) draw(); upd(); }
+      onPage: function (p) { if (token !== V.token) { BOOK.release([p]); return; } V.pages.push(p); if (V.pages.length === 1) draw(); upd(); }
     }).then(function (r) {
       if (!r || token !== V.token) return;
       V.pages = r.pages; V.title = r.model.title;
@@ -76,12 +80,11 @@
     }).catch(function (e) { if (token === V.token) $('#vStatus').textContent = 'Не получилось: ' + (e && e.message || e); });
     $('#vNext').focus();
   }
-  function close() { V.token++; $('#viewer').hidden = true; render(); }
+  function close() { V.token++; $('#viewer').hidden = true; $('#vPage').hidden = true; BOOK.release(V.pages); V.pages = []; render(); }
   function draw() {
     var p = V.pages[V.i]; if (!p) return;
-    var cv = $('#vCanvas');
-    cv.getContext('2d').drawImage(p.c, 0, 0);
-    cv.hidden = false; $('#vStatus').textContent = '';
+    var im = $('#vPage');
+    im.src = p.url; im.alt = 'Страница ' + (V.i + 1); im.hidden = false; $('#vStatus').textContent = '';
   }
   function upd() {
     var n = V.pages.length, ready = !$('#vPdf').disabled;
@@ -96,9 +99,9 @@
 
   function init() {
     $('#btnBack').innerHTML = W.icon('left', 26) + '<span>Меню</span>';
-    $('#btnGen').innerHTML = W.icon('wand', 24) + '<span>Генератор</span>';
+    $('#btnGen').innerHTML = W.icon('wand', 24) + '<span>Генератор</span>'; $('#btnGen').setAttribute('aria-label', 'Генератор');
     $('#vClose').innerHTML = W.icon('close', 28);
-    $('#vEdit').innerHTML = W.icon('wand', 22) + '<span>Изменить</span>';
+    $('#vEdit').innerHTML = W.icon('wand', 22) + '<span>Изменить</span>'; $('#vEdit').setAttribute('aria-label', 'Изменить');
     $('#vPdf').innerHTML = W.icon('down', 24) + '<span>PDF</span>';
     $('#vPrev').innerHTML = W.icon('left', 40);
     $('#vNext').innerHTML = W.icon('right', 40);
@@ -112,13 +115,13 @@
         return;
       }
       var c = e.target.closest('.card');
-      if (c) open(c.dataset.list === 'mine' ? BOOK.mine()[+c.dataset.i] : READY[+c.dataset.i]);
+      if (c) open(c.dataset.list === 'mine' ? BOOK.mine()[+c.dataset.i] : LISTS[c.dataset.list][+c.dataset.i]);
     });
     $('#vClose').addEventListener('click', close);
     $('#vPrev').addEventListener('click', function () { go(-1); });
     $('#vNext').addEventListener('click', function () { go(1); });
     $('#vPdf').addEventListener('click', function () {
-      try { BOOK.pdf(V.pages, V.title); BOOK.remember(V.src, V.title); toast('PDF скачан'); } catch (e) { toast('Не получилось сделать PDF'); }
+      BOOK.pdf(V.pages, V.title).then(function () { BOOK.remember(V.src, V.title); toast('PDF скачан'); }).catch(function () { toast('Не получилось сделать PDF'); });
     });
     document.addEventListener('keydown', function (e) {
       if ($('#viewer').hidden) return;

@@ -3,7 +3,7 @@
 var BOOK = (function () {
   'use strict';
   var PW = 1754, PH = 1240;           /* страница A4 альбомная, 150 точек на дюйм */
-  var INK = '#1c2738', INK2 = '#51607a', PLATE = '#e4edf5', BLUE = '#2f6fde';
+  var INK = '#1c2738', INK2 = '#51607a', BLUE = '#2f6fde';
   var FONT = '"Nunito", "Trebuchet MS", "Segoe UI", system-ui, sans-serif';
 
   /* ---------- Настройки ---------- */
@@ -27,7 +27,7 @@ var BOOK = (function () {
     return list;
   }
   function saveMine(list) { try { localStorage.setItem(MKEY, JSON.stringify(list)); return true; } catch (e) { return false; } }
-  /* src: { kind, opts }, { ldr, name } или { ai: модель от Claude } */
+  /* src: { lib, opts }, { kind, opts }, { ldr, name } или { ai: модель от Claude } */
   function remember(src, title) {
     var list = mine();
     var key = JSON.stringify(src.ldr ? { ldr: src.ldr.length + ':' + src.name } : src.ai ? { ai: title + ':' + JSON.stringify(src.ai.parts).length } : src.lib ? { lib: src.lib, o: src.opts } : { k: src.kind, o: src.opts });
@@ -42,7 +42,12 @@ var BOOK = (function () {
   /* ---------- Модель из описания ---------- */
   function modelFrom(src, parts) {
     if (src.lib) return KIT.toBook(LIB.get(src.lib, src.opts));
-    if (src.kind) return MODELS.build(src.kind, src.opts);
+    if (src.kind) {   /* учебный стенд: та же проверка подсказывает, откуда вставлять детали */
+      var m = MODELS.build(src.kind, src.opts), k = KIT.fromBook(m), b;
+      var say = (m.finish || '').match(/[^.!]+[.!]+/g) || [], todo = function (t) { return /^\s*(Подключи|Поднеси|Поднес|Наклон|Напиши|Запуст|Постав)/.test(t); };
+      k.look = m.look; k.how = say.filter(function (t) { return !todo(t); }).join('').trim(); k.program = say.filter(todo).join('').trim() || m.finish;
+      try { b = KIT.toBook(k); b.kind = m.kind; return b; } catch (e) { return m; }
+    }
     if (src.ai) return KIT.toBook(src.ai);
     var im = LD.parseModel(src.ldr), steps;
     if (im.hasSteps) {
@@ -489,6 +494,17 @@ var BOOK = (function () {
     jobs.push(function () { return finishPage(model, all, parts); });
     return { jobs: jobs, steps: total };
   }
+  /* Книжка в 30 страниц не помещается в память планшета холстами — храним каждую страницу сжатой */
+  function pack(p, quality) {
+    return new Promise(function (ok, no) {
+      p.c.toBlob(function (b) {
+        if (!b) { no(new Error('не хватило памяти на страницу')); return; }
+        p.jpg = b; p.w = p.c.width; p.h = p.c.height; p.url = URL.createObjectURL(b);
+        p.c.width = p.c.height = 0; p.c = p.g = null; ok();
+      }, 'image/jpeg', quality === 'high' ? 0.94 : 0.86);
+    });
+  }
+  function release(pages) { (pages || []).forEach(function (p) { if (p.url) URL.revokeObjectURL(p.url); p.url = null; }); }
   function make(src, opts) {
     opts = opts || {};
     var set = settings();
@@ -509,13 +525,16 @@ var BOOK = (function () {
       function next() {
         if (opts.stale && opts.stale()) return null;
         if (i >= jobs.length) {
-          pages.forEach(function (p, k) { if (k > 0) footer(p, model.title, k + 1, pages.length); });
           return { pages: pages, model: model, steps: pl.steps, count: count, missing: Object.keys(missing) };
         }
         if (opts.onProgress) opts.onProgress(i + 1, jobs.length);
         return Promise.resolve(jobs[i++]()).then(function (r) {
-          (Array.isArray(r) ? r : [r]).forEach(function (p) { if (!p) return; pages.push(p); if (opts.onPage) opts.onPage(p, pages.length); });
-          return tick();
+          r = (Array.isArray(r) ? r : [r]).filter(Boolean);
+          var total = pages.length + r.length + jobs.length - i;   /* список деталей — вторая работа, дальше по странице на работу */
+          return r.reduce(function (q, p) {
+            return q.then(function () { if (pages.length) footer(p, model.title, pages.length + 1, total); return pack(p, set.quality); })
+              .then(function () { pages.push(p); if (opts.onPage) opts.onPage(p, pages.length); });
+          }, Promise.resolve()).then(tick);
         }).then(next);
       }
       return next();
@@ -533,16 +552,17 @@ var BOOK = (function () {
   }
 
   function pdf(pages, title) {
-    var q = settings().quality === 'high' ? 0.94 : 0.84;
-    var blob = PDF.make(pages.map(function (p) { return { canvas: p.c }; }), { title: 'WeDo 3.0 — ' + title, quality: q });
+    return Promise.all(pages.map(function (p) { return p.jpg.arrayBuffer(); })).then(function (bufs) {
+    var blob = PDF.make(pages.map(function (p, i) { return { jpg: new Uint8Array(bufs[i]), w: p.w, h: p.h }; }), { title: 'WeDo 3.0 — ' + title });
     var a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
     a.download = 'инструкция-' + title.toLowerCase().replace(/[^0-9a-zа-яё]+/gi, '-').replace(/^-|-$/g, '') + '.pdf';
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(function () { URL.revokeObjectURL(a.href); }, 5000);
     return blob;
+    });
   }
 
-  return { make: make, preview: preview, pdf: pdf, plural: plural, settings: settings, saveSettings: saveSettings,
+  return { make: make, release: release, preview: preview, pdf: pdf, plural: plural, settings: settings, saveSettings: saveSettings,
     mine: mine, remember: remember, forget: forget, modelFrom: modelFrom, W: PW, H: PH };
 })();

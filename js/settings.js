@@ -45,8 +45,8 @@
         '<button type="button" class="chk" id="aiCheck"' + (a.key ? '' : ' disabled') + '>Проверить</button></span>') +
       row('Старание', 'Дольше думает — меньше ошибок, но дороже', seg('aiEffort', [['medium', 'Быстро'], ['high', 'Хорошо'], ['xhigh', 'Лучше всего']], a.effort)) +
       '</div><p class="about">Ключ создаётся на <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener">console.anthropic.com</a>. ' +
-      'Он хранится только в этом браузере и отправляется только в Anthropic. Каждая модель оплачивается с баланса ключа: примерно от 20 центов до 2 долларов, ' +
-      'дороже, если Claude долго исправляет ошибки. Без ключа генератор собирает модели из готовых узлов.</p></section>';
+      'Он хранится только в этом браузере и отправляется только в Anthropic. Каждая модель оплачивается с баланса ключа: примерно от 50 центов до 3 долларов, ' +
+      'дороже, если Claude долго исправляет ошибки. Без ключа в генераторе есть 8 готовых сложных моделей.</p></section>';
   }
   function checkKey() {
     var b = $('#aiCheck'); b.disabled = true; b.textContent = 'Проверяю…';

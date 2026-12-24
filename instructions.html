@@ -27,14 +27,19 @@
   </header>
   <div class="sub-body">
     <section class="sec">
+      <h2>Модели</h2>
+      <p class="lead">Настоящие сложные модели с мотором и датчиком. Нажми, чтобы собирать по шагам или скачать PDF.</p>
+      <div class="cards" id="ready"></div>
+    </section>
+    <section class="sec">
       <h2>Мои инструкции</h2>
       <p class="lead">Сюда попадает всё, что ты скачал в PDF или сохранил в генераторе.</p>
       <div class="cards" id="mine"></div>
     </section>
     <section class="sec">
-      <h2>Готовые модели</h2>
-      <p class="lead">Нажми на модель, чтобы собирать её по шагам или скачать PDF.</p>
-      <div class="cards" id="ready"></div>
+      <h2>Учебные механизмы</h2>
+      <p class="lead">Маленькие стенды на 10 шагов: видно, как работает каждая передача.</p>
+      <div class="cards" id="small"></div>
     </section>
   </div>
 </div>
@@ -46,7 +51,7 @@
     <a class="tbtn" id="vEdit" href="build.html"></a>
     <button type="button" class="tbtn pdf" id="vPdf" disabled></button>
   </div>
-  <div class="v-stage" id="vStage"><span class="v-status" id="vStatus"></span><canvas id="vCanvas" width="1754" height="1240" hidden></canvas></div>
+  <div class="v-stage" id="vStage"><span class="v-status" id="vStatus"></span><img id="vPage" alt="" draggable="false" hidden></div>
   <div class="v-nav">
     <button type="button" class="v-btn" id="vPrev" aria-label="Назад"></button>
     <span class="v-count" id="vCount"></span>
@@ -61,6 +66,15 @@
 <script src="js/models.js"></script>
 <script src="js/kitgeo.js"></script>
 <script src="js/kit.js"></script>
+<script src="js/library.js"></script>
+<script src="js/lib/dumper.js"></script>
+<script src="js/lib/helicopter.js"></script>
+<script src="js/lib/crocodile.js"></script>
+<script src="js/lib/crane.js"></script>
+<script src="js/lib/rover.js"></script>
+<script src="js/lib/mill.js"></script>
+<script src="js/lib/gate.js"></script>
+<script src="js/lib/carousel.js"></script>
 <script src="js/pdf.js"></script>
 <script src="js/book.js"></script>
 <script src="js/instructions.js"></script>
