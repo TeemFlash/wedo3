@@ -3,7 +3,7 @@
 import sys, os, json
 sys.argv = [sys.argv[0], sys.argv[1]] + sys.argv[2:]
 CACHE, OUT = sys.argv[1], sys.argv[2]
-os.environ['LOWRES'] = '1'
+os.environ.setdefault('LOWRES', '0')
 src = open(os.path.join(os.path.dirname(__file__), 'flatten.py')).read().split("if __name__")[0]
 g = {'__name__': 'lib'}; sys.argv = ['x', CACHE]; exec(src, g)
 ids = [l.split()[0] for l in sys.stdin.read().splitlines() if l.strip() and not l.startswith('#')]
