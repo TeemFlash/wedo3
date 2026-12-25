@@ -40,7 +40,7 @@ var MAKER = (function () {
   }
 
   function create(photo) {   /* photo — у Claude есть снимок, с которым сравнивать */
-    var T = { idea: null, parts: [], swing: [], best: null, now: null, reviewed: false, edits: 0, asked: 0, frail: 0, soft: '', lessons: [], diary: KNOW.diary() };
+    var T = { idea: null, parts: [], swing: [], best: null, now: null, reviewed: false, edits: 0, asked: 0, tight: 0, frail: 0, soft: '', lessons: [], diary: KNOW.diary() };
     function find(id) { return T.parts.filter(function (q) { return q.id === id; })[0]; }
     function names(k) { return KIT.COLOR_NAMES[k] || k; }
 
@@ -187,7 +187,7 @@ var MAKER = (function () {
         if (Date.now() > until) return;
         var m = {}, less = cur.filter(function (p) { return p !== o.q; }), r; for (var k in c.model) m[k] = c.model[k]; m.parts = less; m.steps = [];
         r = KIT.validate(m, { grid: true, steps: false });
-        if (r.errors.length || r.warnings.length > n) return;
+        if (r.errors.length || r.warnings.length > n - (c.forced.length ? 1 : 0) || ASM.steps(m, r).forced.length > c.forced.length) return;   /* без неё соседей может стать некуда вставить */
         var s = STRONG.check(r, { time: 1500 }); if (s.score < was.score - 1 || s.low < was.low - 0.03) return;   /* её не видно, но она скрепляет */
         cur = less; out.push(o.q.id);
       });
@@ -203,7 +203,7 @@ var MAKER = (function () {
         return F && F.name && ids.length && OF[F.side] && v > 0 && v <= 100 ? { name: String(F.name), ids: ids, side: F.side, real: Math.round(v), goal: Math.round(g > 0 && g <= 100 ? g : v) } : null;
       }
       T.idea = { title: String(t.title || 'Модель').slice(0, 40), signs: (t.signs || []).slice(0, 8), alike: (t.alike || []).slice(0, 3), main: part(t.main), parts: (t.parts || []).map(part).filter(Boolean).slice(0, 6), roles: String(t.roles || ''), real: real.length > 0 && real.width > 0 && real.height > 0 ? { length: +real.length, width: +real.width, height: +real.height } : null }; T.base = m ? BASES.info(t.base) : null;
-      T.parts = []; T.swing = []; T.best = null; T.reviewed = false; T.asked = 0; T.frail = 0; T.soft = '';
+      T.parts = []; T.swing = []; T.best = null; T.reviewed = false; T.asked = 0; T.tight = 0; T.frail = 0; T.soft = '';
       if (!m) return { ok: false, text: 'Стол пустой. Первой деталью ставь основание рамы. Осталось в наборе: ' + stock(true) + '.', model: null, bad: [] };
       g = LIB.toGrid(m); g.steps.forEach(function (s) { s.parts.forEach(function (id) { var q = g.parts.filter(function (p) { return p.id === id; })[0]; q.unit = s.sub; T.parts.push(q); }); });
       /* хаб, мотор и прочее с именами, остальное b1, b2… — чтобы не путать с деталями Claude */
@@ -260,6 +260,9 @@ var MAKER = (function () {
       if (left > 2 && T.idea.main && T.asked < 2) {   /* главная черта мельче, чем задумано; просим не больше двух раз */
         var big = share(c, T.idea.main);
         if (big == null || big < T.idea.main.goal * 0.75) { T.asked++; return answer(c, ['Рано заканчивать: главная черта «' + T.idea.main.name + '» ' + (big == null ? 'ещё не построена (или её детали названы не так, как в main.ids)' : 'занимает ' + big + '% ' + OF[T.idea.main.side] + ', а задумано ' + T.idea.main.goal + '%') + '. По ней модель узнают с первого взгляда.']); }
+      }
+      if (left > 2 && c.forced && c.forced.length && T.tight < 2) {   /* ребёнок дойдёт до этого шага и не сможет вставить деталь */
+        T.tight++; return answer(c, ['Рано заканчивать: ' + c.forced.slice(0, 6).join(', ') + ' не вставить руками, путь закрыт соседями сверху и снизу. Чаще всего виновата деталь, под которой пусто, а над ней уже крыша: опусти её на опору, сними или соедини с крышей в отдельный узел.']);
       }
       if (left > 2 && T.frail < 2) {   /* хрупкую модель не отдаём, но и не спорим бесконечно: мелкое сайт потом укрепит сам */
         var S = strong(c), soft = S ? S.weak.filter(function (w) { return w.v < FIRM; }).map(function (w) { return 'слабое место ' + w.L.a.id + '–' + w.L.b.id; }).sort() : [];
