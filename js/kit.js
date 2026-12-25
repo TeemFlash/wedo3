@@ -42,6 +42,7 @@ var KIT = (function () {
   fix('32013', function (g) { g.boxes = [[-10, -9, -9, 10, 9, 9], [-9, -9, -30, 9, 9, -9]]; g.h = [[0, 0, 0, 0, 'r', -10, 10], [0, 0, -20, 2, 'x', -30, -10]]; });
   fix('60474', function (g) { g.h = [[0, 4, 0, 1, 'r', 0, 8]]; });
   fix('32012', function (g) { g.h = [[0, 0, 0, 0, 'x', -20, 20]]; });
+  fix('3176', function (g) { g.h = [[0, 4, -30, 1, 'r', 0, 8]]; g.foot = [-20, -20, 20, 20]; });
   fix('32474', function (g) { g.h = [[0, -2, 0, 1, 'x', -10, 6]]; });
   fix('59443', function (g) { g.h = [[0, 0, 0, 2, 'x', -20, 20]]; });
   fix('45590', function (g) { g.h = [[0, 0, 0, 2, 'x', -10, 10], [20, 0, 0, 2, 'x', -10, 10]]; });
@@ -340,12 +341,20 @@ var KIT = (function () {
         else if (Math.abs(along) < 8 && rad < A.c.r + B.c.r - 2.5 && rad > 1) err(A.label + ' и ' + B.label + ' слишком близко: расстояние между осями ' + dst(rad) + ', а для зацепления нужно ' + dst(A.c.r + B.c.r) + '.');
         else if (Math.abs(along) < 8 && rad > A.c.r + B.c.r + 2.5 && rad < A.c.r + B.c.r + 8) warns.push(A.label + ' и ' + B.label + ' почти сцепились: между осями ' + dst(rad) + ', нужно ' + dst(A.c.r + B.c.r) + '.');
       } else if (Math.abs(dot(A.ax, B.ax)) < 0.01 && A.c.kind !== 'spur' && B.c.kind !== 'spur') {
-        /* под 90°: оси пересекаются, центр каждой шестерёнки на радиусе другой от точки пересечения */
+        /* под 90°. Оси пересекаются в точке X. Зубья сцеплены, когда середина каждой двойной шестерёнки стоит
+           от X на радиусе другой плюс 5 (12 и 20 зубьев: 1,5 и 1 шип). Это измерено по 3D-моделям зубьев и совпадает
+           с тем, как такие пары ставят в настоящих моделях. У тонкой 32198 зубья только с одной стороны: ими она смотрит на X. */
         var n = cross(A.ax, B.ax), w = sub(B.c0, A.c0), nn = dot(n, n);
         if (Math.abs(dot(w, n)) / Math.sqrt(nn) > 3) continue;
         var ta = dot(cross(w, B.ax), n) / nn, X = [A.c0[0] + A.ax[0] * ta, A.c0[1] + A.ax[1] * ta, A.c0[2] + A.ax[2] * ta];
-        var da = len(sub(X, A.c0)), db = len(sub(X, B.c0));
-        if (Math.abs(da - B.c.r) <= 3 && Math.abs(db - A.c.r) <= 3) link(A, B, 'mesh', { ratio: A.c.z / B.c.z, sign: 0 });
+        var sa = dot(sub(X, A.c0), A.ax), sb = dot(sub(X, B.c0), B.ax), ma = A.c.kind === 'bevel' ? 3 : 0, mb = B.c.kind === 'bevel' ? 3 : 0;
+        var da = Math.abs(sa) + ma, db = Math.abs(sb) + mb, na = B.c.r + 5, nb = A.c.r + 5;
+        var back = (ma && sa > 0 ? A : null) || (mb && sb > 0 ? B : null);
+        if (Math.abs(da - na) <= 1.5 && Math.abs(db - nb) <= 1.5 && !back) link(A, B, 'mesh', { ratio: A.c.z / B.c.z, sign: 0 });
+        else if (A.c.r + 4 > db - 10 && B.c.r + 4 > da - 10 && da > 4 && db > 4) {   /* зубья почти или уже достают друг до друга */
+          if (back) err(back.label + ' стоит зубьями в другую сторону: зубья тонкой конической шестерёнки (сторона z<0) должны смотреть на ' + (back === A ? B : A).label + '.');
+          if (Math.abs(da - na) > 1.5 || Math.abs(db - nb) > 1.5) err('Зубья ' + A.label + ' и ' + B.label + ' не сцеплены как надо: от точки, где пересекаются оси, центр первой должен быть в ' + dst(na - ma) + ' (сейчас ' + dst(Math.abs(sa)) + '), второй — в ' + dst(nb - mb) + ' (сейчас ' + dst(Math.abs(sb)) + ').');
+        }
       }
     }
     /* червяк и шестерёнка */
@@ -541,7 +550,7 @@ var KIT = (function () {
   function plan(model, res) {
     var gr = (res || validate(model)).graph;
     if (!gr) return model.steps.map(function () { return { moves: [] }; });
-    var by = gr.byId, links = gr.links, main = {}, subs = {};
+    var by = gr.byId, links = gr.links, main = {}, subs = {}, eye = [0, 0, 0];
     function range(P, d) {   /* проекция детали на направление */
       var b = P.bb, lo = 1e9, hi = -1e9;
       [0, 3].forEach(function (i) { [1, 4].forEach(function (j) { [2, 5].forEach(function (k) { var v = b[i] * d[0] + b[j] * d[1] + b[k] * d[2]; lo = Math.min(lo, v); hi = Math.max(hi, v); }); }); });
@@ -628,7 +637,7 @@ var KIT = (function () {
         if (c.shaft) cand.forEach(function (e) { need = Math.max(need, range(e.o, d)[1] - lo); });
         var size = Math.max.apply(null, ps.map(function (P) { return range(P, d)[1]; })) - lo;
         var dist = fall ? 80 : c.shaft ? Math.min(Math.max(need + 14, 40), 190) : Math.min(Math.max(44, size * 0.55), 90);
-        var score = (clear(ps, placed, d, skip, dist) ? 100 : 0) + c.w * 4 - dist / 20 + (d[1] < -0.9 ? 3 : 0);
+        var score = (clear(ps, placed, d, skip, dist) ? 100 : 0) + c.w * 4 - dist / 20 + (d[1] < -0.9 ? 3 : 0) + (c.shaft ? dot(d, eye) * 6 : 0);   /* ось вставляем с той стороны, с которой смотрим */
         if (!best || score > best.score) best = { score: score, d: d, dist: dist };
       });
       return best.score > 60 ? { ids: ps.map(function (P) { return P.id; }), d: best.d, dist: best.dist } : false;
@@ -657,6 +666,7 @@ var KIT = (function () {
     return model.steps.map(function (s) {
       var ids = s.parts || [], map = typeof s.sub === 'string' ? (subs[s.sub] = subs[s.sub] || {}) : main, out;
       if (s.attach) ids = Object.keys(subs[s.attach] || {}).concat(ids);
+      eye = toEye(s.look || model.look || { lat: 28, lon: 145 });
       var mv = s.cable ? [] : moves(ids, map);
       if (s.attach && !mv.length && Object.keys(map).length) mv = float(ids, map);
       out = { moves: mv, mesh: s.cable || s.attach ? [] : meshes(ids, map) };
@@ -664,6 +674,9 @@ var KIT = (function () {
       return out;
     });
   }
+
+  /* направление от модели к глазу при взгляде look */
+  function toEye(L) { var a = L.lat * Math.PI / 180, o = L.lon * Math.PI / 180; return [-Math.sin(o) * Math.cos(a), -Math.sin(a), -Math.cos(o) * Math.cos(a)]; }
 
   /* ---------- Гибкие детали ---------- */
   /* Ремень на двух шкивах: две касательные и две дуги */
@@ -694,6 +707,7 @@ var KIT = (function () {
     model.parts.forEach(function (q) { items[q.id] = item(q, by); });
     var hub = model.parts.filter(function (q) { return q.part === '19071c01'; })[0], res = validate(model), pl = plan(model, res), subs = {}, twins = {};
     Object.keys(items).forEach(function (id) { items[id].key = id; });
+    engage(res, items);
     var book = {
       title: model.title || 'Модель', key: model.key,
       steps: model.steps.filter(function (s) {
@@ -714,6 +728,49 @@ var KIT = (function () {
     };
     book.twins = [].concat.apply([], Object.keys(twins).map(function (k) { return twins[k]; }));
     return book;
+  }
+  /* Поворачиваем валы на картинке на долю зуба, чтобы зубья одной шестерёнки входили между зубьями другой.
+     Вал с самым большим узлом (винт, кривошип с тягами) не трогаем, подкручиваем соседние. У всех шестерёнок
+     в LDraw зуб смотрит вдоль их +x. */
+  function engage(res, items) {
+    var g = res.graph; if (!g || !res.info || !res.info.driven) return;
+    var of = {}, set = {}, rods = res.info.linked || {}, D = res.info.driven;
+    D.forEach(function (d, i) { d.parts.forEach(function (id) { of[id] = i; }); });
+    var mesh = g.links.filter(function (L) { return L.type === 'mesh' && of[L.a.id] != null && of[L.b.id] != null; });
+    if (!mesh.length) return;
+    function weight(i) { return D[i].parts.length + (Object.keys(rods).length && D[i].parts.some(function (id) { return g.byId[id].part === '4185' || g.byId[id].t === 'pin'; }) ? 100 : 0); }
+    function axes(id) { var m = items[id].m; return { c: m.slice(0, 3), x: [m[3], m[6], m[9]], y: [m[4], m[7], m[10]], z: [m[5], m[8], m[11]] }; }
+    /* сдвиг ближайшего зуба от точки касания вдоль общей касательной */
+    function shift(A, z, r, dir) { var st = 2 * Math.PI / z, a = -Math.atan2(dot(dir, A.y), dot(dir, A.x)); a -= Math.round(a / st) * st; return a * r; }
+    function spin(i, ax, at, a) {
+      var c = Math.cos(a), s = Math.sin(a), x = ax[0], y = ax[1], z = ax[2], t = 1 - c;
+      var R = [t * x * x + c, t * x * y - s * z, t * x * z + s * y, t * x * y + s * z, t * y * y + c, t * y * z - s * x, t * x * z - s * y, t * y * z + s * x, t * z * z + c];
+      D[i].parts.forEach(function (id) {
+        var m = items[id] && items[id].m; if (!m) return;
+        var v = [m[0] - at[0], m[1] - at[1], m[2] - at[2]], q = [0, 1, 2].map(function (k) { return at[k] + R[k * 3] * v[0] + R[k * 3 + 1] * v[1] + R[k * 3 + 2] * v[2]; });
+        items[id].m = q.concat(mmul(R, m.slice(3)));
+      });
+    }
+    var left = mesh.slice();
+    while (left.length) {
+      var ids = {}; left.forEach(function (L) { ids[of[L.a.id]] = ids[of[L.b.id]] = 1; });
+      var root = Object.keys(ids).sort(function (a, b) { return weight(b) - weight(a); })[0]; set[root] = 1;
+      for (var go = true; go;) {
+        go = false;
+        left = left.filter(function (L) {
+          var P = L.a, Q = L.b, ip = of[P.id], iq = of[Q.id];
+          if (set[ip] && set[iq]) return false;
+          if (!set[ip] && !set[iq]) return true;
+          if (!set[ip]) { P = L.b; Q = L.a; iq = ip; }
+          var A = axes(P.id), B = axes(Q.id), v = sub(B.c, A.c);
+          var da = norm(add(v, A.z, -dot(v, A.z))), db = norm(add([-v[0], -v[1], -v[2]], B.z, dot(v, B.z)));
+          var T = cross(A.z, da), sg = dot(cross(B.z, db), T) < 0 ? -1 : 1, pt = 2 * Math.PI * P.c.r / P.c.z;
+          var u = shift(A, P.c.z, P.c.r, da) + pt / 2 - sg * shift(B, Q.c.z, Q.c.r, db); u -= Math.round(u / pt) * pt;
+          spin(iq, B.z, B.c, sg * u / Q.c.r);
+          set[iq] = 1; go = true; return false;
+        });
+      }
+    }
   }
   /* какие детали крутит мотор — для страницы «Как это работает» */
   function movingIds(model, res) {
@@ -785,5 +842,5 @@ var KIT = (function () {
     return rows.join('\n');
   }
 
-  return { validate: validate, plan: plan, toBook: toBook, mmul: mmul, fromBook: fromBook, catalog: catalog, parseRot: parseRot, rotName: rotName, ROT: ROT, CAT: CAT, SET: SET, G: G, COLOR_NAMES: COLOR_NAMES };
+  return { validate: validate, plan: plan, toEye: toEye, toBook: toBook, mmul: mmul, fromBook: fromBook, catalog: catalog, parseRot: parseRot, rotName: rotName, ROT: ROT, CAT: CAT, SET: SET, G: G, COLOR_NAMES: COLOR_NAMES };
 })();

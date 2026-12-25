@@ -143,7 +143,7 @@ var BOOK = (function () {
 
   /* Рамка с деталями шага: сами детали в одном масштабе, под каждой — сколько их нужно. size — высота номера шага */
   function callout(g, x, y, maxW, maxH, items, parts, L) {
-    var gr = group(items), k = 1.15, cells, tries = 0, pad = 18, gap = 24;
+    var gr = group(items), k = 1.45, cells, tries = 0, pad = 18, gap = 24;
     if (!gr.length) return { w: 0, h: 0 };
     function build() {
       cells = gr.map(function (e) {
@@ -185,6 +185,7 @@ var BOOK = (function () {
     else { o.m = it.m.slice(); o.m[0] += d[0] * t; o.m[1] += d[1] * t; o.m[2] += d[2] * t; }
     return o;
   }
+  function dot3(a, b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
   function ends(items, parts, d) {   /* центр и ближний к месту край группы деталей */
     var lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
     items.forEach(function (it) {
@@ -218,19 +219,28 @@ var BOOK = (function () {
     hot.forEach(function (h) { out[h.key] = (a[h.hot] || 0) / Math.max(b[h.hot] || 0, 12); });
     return out;
   }
+  var SIDE = { axle: 1, pin: 1, gear: 1, bush: 1, worm: 1, rim: 1, tyre: 1, beam: 1 };
   /* Рисует модель в прямоугольнике. Возвращает, где на странице оказались новые детали */
   function scene(g, R, st, done, parts, L, cap, ghost) {
-    var news = st.attach ? (st.subParts || []).concat(st.parts) : st.parts, by = {}, out = [], arrows = [], moved = {}, first = !done.length;
+    var news = st.attach ? (st.subParts || []).concat(st.parts) : st.parts, by = {}, out = [], arrows = [], inPlace = [], moved = {}, first = !done.length, eye = KIT.toEye(L);
     news.forEach(function (it) { if (it.key) by[it.key] = it; });
     if (!first && !st.attach && (st.moves || []).length) {
       var vis = seen(done, news, parts, L), ok = {};
       news.forEach(function (it) { if (vis[it.key] >= 0.2) ok[it.id + '/' + it.color] = 1; });
       st.moves.forEach(function (m) {
         var its = m.ids.map(function (id) { return by[id]; }).filter(Boolean);
-        /* деталь видно на месте, или видно её пару с другой стороны — стрелка не нужна */
-        if (!its.length || its.some(function (it) { return ok[it.id + '/' + it.color]; })) return;
-        its.forEach(function (it) { moved[it.key] = 1; out.push(shifted(it, m.d, m.dist)); });
-        arrows.push({ to: ends(its, parts, m.d), d: m.d, dist: m.dist });
+        if (!its.length) return;
+        /* деталь видно на месте, или видно её пару с другой стороны — отодвигать не нужно. Ось, штифт или колесо
+           вставляют сбоку, поэтому рядом с ними рисуем стрелку, если она с нашей стороны */
+        if (its.some(function (it) { return ok[it.id + '/' + it.color]; })) {
+          var near = m.d[0] * eye[0] + m.d[1] * eye[1] + m.d[2] * eye[2];
+          if (its.every(function (it) { return SIDE[(KIT.CAT[it.id] || {}).t]; }) && Math.abs(m.d[1]) < 0.5 && near > 0.15 && its.some(function (it) { return vis[it.key] >= 0.2; })) inPlace.push({ from: ends(its, parts, [-m.d[0], -m.d[1], -m.d[2]]), d: m.d });
+          return;
+        }
+        var a = ends(its, parts, m.d), b = ends(its, parts, [-m.d[0], -m.d[1], -m.d[2]]), size = Math.abs(dot3(m.d, [b[0] - a[0], b[1] - a[1], b[2] - a[2]])), shaft = its.length === 1 && SIDE[(KIT.CAT[its[0].id] || {}).t] && size > 30;
+        var dist = shaft ? Math.max(m.dist, size + 44) : m.dist;   /* ось уходит внутрь: стрелка кончается там, где она войдёт */
+        its.forEach(function (it) { moved[it.key] = 1; out.push(shifted(it, m.d, dist)); });
+        arrows.push({ to: shaft ? b : a, d: m.d, dist: shaft ? dist - size : dist });
       });
     }
     news.forEach(function (it) { if (!it.key || !moved[it.key]) out.push(it); });
@@ -246,7 +256,11 @@ var BOOK = (function () {
     var P = function (p) { var q = im.project(p); return [R.x + q[0] / K, R.y + q[1] / K]; };
     arrows.forEach(function (a) {
       var A = [0, 1, 2].map(function (i) { return a.to[i] + a.d[i] * a.dist * 0.94; }), B = [0, 1, 2].map(function (i) { return a.to[i] + a.d[i] * a.dist * 0.1; });
-      arrow(g, P(A), P(B), 6);
+      arrow(g, P(A), P(B), 9);
+    });
+    inPlace.forEach(function (a) {
+      var q = P(a.from), t = P([0, 1, 2].map(function (i) { return a.from[i] + a.d[i] * 20; })), dx = t[0] - q[0], dy = t[1] - q[1], n = Math.sqrt(dx * dx + dy * dy); if (n < 6) return;
+      dx /= n; dy /= n; arrow(g, [q[0] + dx * 78, q[1] + dy * 78], [q[0] + dx * 14, q[1] + dy * 14], 9);
     });
     return { im: im, P: P, hot: hb };
   }
@@ -259,8 +273,8 @@ var BOOK = (function () {
     }
     if (b[0] > b[2]) return null;
     x.putImageData(d, 0, 0);
-    var c = document.createElement('canvas'), r = 4.6; c.width = w; c.height = h; var q = c.getContext('2d');
-    for (var t = 0; t < 16; t++) q.drawImage(mk, Math.cos(t * Math.PI / 8) * r, Math.sin(t * Math.PI / 8) * r);
+    var c = document.createElement('canvas'), r = 8.5; c.width = w; c.height = h; var q = c.getContext('2d');
+    for (var t = 0; t < 24; t++) q.drawImage(mk, Math.cos(t * Math.PI / 12) * r, Math.sin(t * Math.PI / 12) * r);
     q.globalCompositeOperation = 'destination-out'; q.drawImage(mk, 0, 0);
     g.drawImage(c, R.x, R.y, R.w, R.h);
     return [R.x + b[0] / K, R.y + b[1] / K, R.x + b[2] / K, R.y + b[3] / K];
@@ -320,13 +334,15 @@ var BOOK = (function () {
     var box = callout(g, nx, top, (th ? th.x - 20 : right) - nx - (e.turned ? 100 : 0), small ? 230 : 250, st.parts, parts, L), hh = Math.max(box.h, fs * 0.85);
     if (e.turned) turnIcon(g, nx + (box.w ? box.w + 22 : 0), top);
     var R = { x: x + 20, y: top + hh + 14, w: w - 40 }, axles = st.parts.filter(function (it) { return AXLE[it.id]; }), foot = 0;
-    if (st.tip) foot = 80; else if (axles.length) foot = Math.min(50 * Object.keys(axles.reduce(function (o, it) { o[it.id] = 1; return o; }, {})).length, 60);
+    if (st.tip) foot = axles.length && w < 1000 ? 130 : 80; else if (axles.length) foot = Math.min(50 * Object.keys(axles.reduce(function (o, it) { o[it.id] = 1; return o; }, {})).length, 60);
     R.h = bottom - R.y - foot;
     var s = scene(g, R, st, e.done, parts, L, cap, ghost);
     if (th) pointer(g, th, s.hot);
     if (e.done.length && !s.hot) (BOOK.blind = BOOK.blind || []).push(e.n + (small ? 'у' : ''));   /* новой детали не видно — шагу нужен другой взгляд look */
     if (axles.length) rulers(g, right, bottom, axles, parts);
-    tipBox(g, st.tip, x + m, bottom, w - m * 2 - (axles.length ? 300 : 0));
+    /* подсказка стоит левее линеек с осями, а если рядом тесно — над ними */
+    var rul = axles.length ? Math.max.apply(null, axles.map(function (it) { return AXLE[it.id]; })) * 20 * 0.4 / 25.4 * 150 + 138 : 0, free = w - m * 2 - rul;
+    if (free > 330 || !rul) tipBox(g, st.tip, x + m, bottom, free); else tipBox(g, st.tip, x + m, bottom - 58, w - m * 2);
   }
   function divider(g, x, y0, y1) { g.beginPath(); g.moveTo(x, y0); g.lineTo(x, y1); g.lineWidth = 3; g.strokeStyle = '#9aa7b5'; g.stroke(); }
   function stepPage(list, parts, look, cap, ghost) {
@@ -418,16 +434,20 @@ var BOOK = (function () {
     var im = LD.snapshot(items, parts, { width: Math.round(R.w * 1.5), height: Math.round(R.h * 1.5), lat: look.lat, lon: look.lon, pad: 0.05 });
     g.drawImage(im, R.x, R.y, R.w, R.h);
     var P = function (q) { var z = im.project(q); return [R.x + z[0] / 1.5, R.y + z[1] / 1.5]; };
-    (model.spins || []).forEach(function (b) {   /* круговые стрелки вокруг валов */
+    var put = [];
+    (model.spins || []).slice().sort(function (a, b) { return b.speed - a.speed; }).forEach(function (b) {   /* круговые стрелки вокруг валов */
       var u = Math.abs(b.axis[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0], a = b.axis;
       var e1 = [a[1] * u[2] - a[2] * u[1], a[2] * u[0] - a[0] * u[2], a[0] * u[1] - a[1] * u[0]], e2 = [a[1] * e1[2] - a[2] * e1[1], a[2] * e1[0] - a[0] * e1[2], a[0] * e1[1] - a[1] * e1[0]];
       var hi = b.span[1], lo = b.span[0], w = P([b.at[0] + a[0] * hi, b.at[1] + a[1] * hi, b.at[2] + a[2] * hi]), v = P([b.at[0] + a[0] * lo, b.at[1] + a[1] * lo, b.at[2] + a[2] * lo]);
       var t = (w[1] + (a[0] + a[2]) * 0.01 > v[1]) === (Math.abs(a[1]) < 0.5) ? hi - 4 : lo + 4;
       if (Math.abs(a[1]) > 0.5) t = a[1] < 0 ? hi - 30 : lo + 30;
-      var c = [b.at[0] + a[0] * t, b.at[1] + a[1] * t, b.at[2] + a[2] * t], r = 34, dir = b.dir || 1, pts = [];
+      var far = function (t) { var q = P([b.at[0] + a[0] * t, b.at[1] + a[1] * t, b.at[2] + a[2] * t]); return put.reduce(function (m, z) { return Math.min(m, Math.sqrt((z[0] - q[0]) * (z[0] - q[0]) + (z[1] - q[1]) * (z[1] - q[1]))); }, 1e9); };
+      if (far(t) < 120) { var t2 = Math.abs(t - lo) < Math.abs(t - hi) ? hi - 4 : lo + 4; if (far(t2) > far(t)) t = t2; }
+      if (far(t) < 70) return;   /* соседние валы: стрелки налезли бы друг на друга */
+      var c = [b.at[0] + a[0] * t, b.at[1] + a[1] * t, b.at[2] + a[2] * t], r = 25, dir = b.dir || 1, pts = []; put.push(P(c));
       for (var i = 0; i <= 26; i++) { var f = (0.5 + dir * i / 26 * 1.45) * Math.PI; pts.push(P([0, 1, 2].map(function (q) { return c[q] + r * (e1[q] * Math.cos(f) + e2[q] * Math.sin(f)); }))); }
-      [['#fff', 19], [RED, 12]].forEach(function (s) { g.beginPath(); pts.slice(0, 23).forEach(function (q, i) { if (i) g.lineTo(q[0], q[1]); else g.moveTo(q[0], q[1]); }); g.lineWidth = s[1]; g.strokeStyle = s[0]; g.lineCap = 'round'; g.lineJoin = 'round'; g.stroke(); });
-      arrow(g, pts[20], pts[26], 13);
+      [['#fff', 16], [RED, 9]].forEach(function (s) { g.beginPath(); pts.slice(0, 23).forEach(function (q, i) { if (i) g.lineTo(q[0], q[1]); else g.moveTo(q[0], q[1]); }); g.lineWidth = s[1]; g.strokeStyle = s[0]; g.lineCap = 'round'; g.lineJoin = 'round'; g.stroke(); });
+      arrow(g, pts[19], pts[26], 11);
     });
     font(g, 66, 900); g.fillStyle = '#1f7a45'; var y = 130 + 70 * (wrap(g, 'Как это работает', 70, 130, 480, 70) - 1);
     /* размер букв — такой, чтобы текст поместился целиком */
@@ -510,13 +530,14 @@ var BOOK = (function () {
     return [b[2] - b[0], b[3] - b[1]];
   }
   /* Сколько шагов подряд поместится рядом на странице, чтобы модель не стала мельче */
-  function pages(list, cap, W0, H0, max, look) {
+  function pages(list, cap, W0, H0, max, look, big) {   /* big — во сколько раз крупнее cap должны быть соседние шаги, чтобы встать рядом */
     var out = [], i = 0;
-    function fits(e, w) { var L = e.step.look || look, x = extent(e.done.concat(e.step.subParts || [], e.step.parts), L); return x[0] * cap <= w - 70 && x[1] * cap <= H0; }
+    function room(e, w) { if (!e.size) e.size = extent(e.done.concat(e.step.subParts || [], e.step.parts), e.step.look || look); return Math.min((w - 90) / e.size[0], H0 / e.size[1]); }
     while (i < list.length) {
-      var n = Math.min(max, list.length - i);
-      while (n > 1 && !list.slice(i, i + n).every(function (e) { return fits(e, W0 / n); })) n--;
-      out.push(list.slice(i, i + n)); i += n;
+      var n = Math.min(max, list.length - i), l, k;
+      for (; ; n--) { l = list.slice(i, i + n); k = Math.min.apply(null, l.map(function (e) { return room(e, W0 / n); })); if (n === 1 || k >= cap * (n > 2 ? 1.35 : big)) break; }
+      l.cap = Math.min(k, cap * 2.1);   /* пока модель маленькая, показываем её крупнее */
+      out.push(l); i += n;
     }
     return out;
   }
@@ -527,7 +548,7 @@ var BOOK = (function () {
     jobs.push(function () { return bomPages(all, parts, model); });
     var done = [], n = 0, i = 0, home = look.lat + '/' + look.lon, turned = home, main = [];
     function eye(s) { return s.look ? s.look.lat + '/' + s.look.lon : home; }
-    function flush() { pages(main, cap, PW, 860, 3, look).forEach(function (l) { jobs.push(function () { return stepPage(l, parts, look, cap, set.ghost); }); }); main = []; }
+    function flush() { pages(main, cap, PW, 860, 2, look, 1.25).forEach(function (l) { jobs.push(function () { return stepPage(l, parts, look, l.cap, set.ghost); }); }); main = []; }
     while (i < S.length) {
       var s = S[i];
       if (typeof s.sub === 'string') {
@@ -536,7 +557,7 @@ var BOOK = (function () {
         while (i < S.length && S[i].sub === name) { list.push({ step: S[i], done: sd, n: ++k, turned: eye(S[i]) !== was }); was = eye(S[i]); sd = sd.concat(S[i].parts); i++; }
         (function (list, whole, num, times) {
           var x = extent(whole, look), c = Math.min(cap * 1.25, (PW / 2 - 90) / x[0], 700 / x[1]);
-          pages(list, c, PW - 80, 700, 3, look).forEach(function (l) { jobs.push(function () { return subPage(num, l, parts, look, c, whole, times); }); });
+          pages(list, c, PW - 80, 700, 3, look, 0.95).forEach(function (l) { jobs.push(function () { return subPage(num, l, parts, look, l.cap, whole, times); }); });
         })(list, sd, n + 1, list[0].step.times);
         continue;
       }

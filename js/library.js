@@ -52,8 +52,8 @@ var LIB = (function () {
     a: function (part, color, x, z, H, dir, id, extra) {
       var t = KIT.CAT[part].t, map = t === 'axle' || t === 'pin' || t === 'reel' || part === '29219' ? DX : part === '32474' || t === 'beam' ? DY : DZ;
       this.last = [x, z, r3(H / 8 + this.y0), dir];
-      var q = dir.split('@');   /* '+x@90' — то же, но колесо повёрнуто на четверть оборота вокруг оси */
-      return this.put(part, color, [x * 20, -H, z * 20], map[q[0]] + (q[1] ? '*' + (map === DX ? 'X' : 'Z') + q[1] : ''), id, extra);
+      var q = dir.split('@');   /* '+x@90' — то же, но колесо или балка повёрнуты на четверть оборота вокруг оси; бывает ещё @180 и @270 */
+      return this.put(part, color, [x * 20, -H, z * 20], map[q[0]] + (q[1] ? '*' + (map === DX ? 'X' : map === DY ? 'Y' : 'Z') + q[1] : ''), id, extra);
     },
     wheel: function (x, z, H, dir, tyre) { this.a('55982', C.WHITE, x, z, H, dir); this.a(tyre || '92402', C.BLACK, x, z, H, dir); },
     belt: function (part, color, a, b) { var id = 'd' + (++this.n); this.m.parts.push({ id: id, part: part, color: color, on: [a, b] }); this.cur.parts.push(id); return id; },
@@ -91,7 +91,7 @@ var LIB = (function () {
     var M = new Builder(String(t.title || 'Модель')), bad = [];
     M.cur = { parts: [] };
     (t.parts || []).forEach(function (q) {
-      var c = KIT.CAT[q.part], dir = /^[+-][xyz](@90)?$/.test(q.rot);
+      var c = KIT.CAT[q.part], dir = /^[+-][xyz](@(90|180|270))?$/.test(q.rot);
       if (!c || !KIT.G[q.part] || FLEX[c.t]) { bad.push(q.id + ': детали «' + q.part + '» нет в справочнике.'); return; }
       if (![q.x, q.z, q.h].every(function (v) { return typeof v === 'number' && isFinite(v); })) { bad.push(q.id + ': x, z и h должны быть числами.'); return; }
       if (onAxle(q.part) !== dir) { bad.push(q.id + ' (' + c.d + '): поворот «' + q.rot + '» не подходит. ' + (onAxle(q.part) ? 'Для деталей на осях rot — направление оси: +x, -x, +z, -z, +y или -y.' : 'Для этой детали rot — I, Y90, Y180, Y270 или другой поворот из списка.')); return; }
