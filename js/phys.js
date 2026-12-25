@@ -173,18 +173,18 @@ var PHYS = (function () {
       if (ROUND[P.t]) {
         var a = c.wd(P, P.t === 'reel' ? [1, 0, 0] : [0, 0, 1]), g = P.g.b, R = g[3], o = c.wp(P, 0, 0, 0);
         if (P.t === 'reel') R = g[4];
-        if (Math.abs(a[down]) < 0.1) return [g[2], g[5]].map(function (z) { var q = [o[0] + a[0] * z, o[1] + a[1] * z, o[2] + a[2] * z]; q[down] += R; return q; });
+        if (Math.abs(a[down]) < 0.1) return [g[2], g[5]].map(function (z) { var q = [o[0] + a[0] * z, o[1] + a[1] * z, o[2] + a[2] * z]; return [q, R]; });   /* колесо катится: опора всегда прямо под его центром */
       }
-      var out = []; P.boxes.forEach(function (b) { [b[0], b[3]].forEach(function (x) { [b[2], b[5]].forEach(function (z) { out.push([x, b[4], z], [x, b[1], z]); }); }); });
+      var out = []; P.boxes.forEach(function (b) { [b[0], b[3]].forEach(function (x) { [b[2], b[5]].forEach(function (z) { out.push([[x, b[4], z], 0], [[x, b[1], z], 0]); }); }); });
       return out;
     }
     var solid = list.filter(function (P) { return !P.group; }), sup = [];
-    solid.forEach(function (P) { supports(P).forEach(function (s) { sup.push([rf(P.i), s]); }); });
+    solid.forEach(function (P) { supports(P).forEach(function (s) { sup.push([rf(P.i), s[0], s[1]]); }); });
     function rest(place) {   /* наклон, при котором модель стоит на полу, и точка центра тяжести */
       var M = 0, C = [0, 0, 0];
       solid.forEach(function (P) { var m = mass(P), b = P.bb, w = up(place(rf(P.i), [(b[0] + b[3]) / 2, (b[1] + b[4]) / 2, (b[2] + b[5]) / 2])); M += m; for (var i = 0; i < 3; i++) C[i] += w[i] * m; });
       C = C.map(function (v) { return v / M; });
-      var pts = sup.map(function (s) { return up(place(s[0], s[1])); }), low = Math.max.apply(null, pts.map(function (p) { return p[1]; }));
+      var pts = sup.map(function (s) { var p = up(place(s[0], s[1])).slice(); p[1] += s[2]; return p; }), low = Math.max.apply(null, pts.map(function (p) { return p[1]; }));
       pts = pts.filter(function (p) { return p[1] > low - 90; });
       function tilt(cx, cz) {
         function f(a, b) { var m = 1e9; for (var i = 0; i < pts.length; i++) { var z = -pts[i][1] - a * (pts[i][0] - cx) - b * (pts[i][2] - cz); if (z < m) m = z; } return m; }
@@ -194,7 +194,7 @@ var PHYS = (function () {
       }
       return { c: C, m: M, t: tilt(C[0], C[2]), near: Math.max(tilt(C[0] + 10, C[2]), tilt(C[0] - 10, C[2]), tilt(C[0], C[2] + 10), tilt(C[0], C[2] - 10)) };
     }
-    if (c.model.stand !== false) {
+    {
       var r0 = rest(function (r, p) { return p; }); info.mass = r0.m; info.tilt = r0.t; info.near = r0.near;
       if (r0.t > 12) err.push('Модель упадёт: центр тяжести ' + c.fmt(c.up ? c.up(r0.c) : r0.c) + ' не над опорой. ' + (c.up ? 'Продли ступни вперёд (к +h) или назад.' : 'Сдвинь хаб к середине или расставь опоры шире.'));
       else if (r0.near > 18) err.push('Модель стоит неустойчиво: центр тяжести ' + c.fmt(c.up ? c.up(r0.c) : r0.c) + ' у самого края опоры. Нужен запас хотя бы полшипа.');

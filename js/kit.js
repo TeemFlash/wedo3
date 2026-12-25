@@ -461,12 +461,47 @@ var KIT = (function () {
        жёсткие тела: шипы, крестовые отверстия, шины и штифты (кроме шарниров hinge) */
     var hinge = {}; model.parts.forEach(function (q) { if (q.hinge) hinge[q.id] = 1; });
     list.forEach(function (P) { if (P.t === 'pin' && P.inHoles.some(function (h) { return h.type === 'f'; })) hinge[P.id] = 1; });   /* палец кривошипа: тяга на нём крутится */
+    var grip = elbows(hinge);
     var rp = list.map(function (P, q) { return q; });
     function rf(q) { while (rp[q] !== q) q = rp[q] = rp[rp[q]]; return q; }
     links.forEach(function (L) {
       if (L.motor) return;
-      if (L.type === 'stud' || L.type === 'tyre' || L.type === 'cross' || (L.type === 'round' && ((L.a.t === 'pin' && !hinge[L.a.id]) || (L.b.t === 'pin' && !hinge[L.b.id])))) rp[rf(L.a.i)] = rf(L.b.i);
+      var pin = L.type !== 'round' ? null : L.a.t === 'pin' ? L.a : L.b.t === 'pin' ? L.b : null;
+      if (L.type === 'stud' || L.type === 'tyre' || L.type === 'cross' || (pin && (!hinge[pin.id] || (grip[pin.id] && grip[pin.id][(pin === L.a ? L.b : L.a).i])))) rp[rf(L.a.i)] = rf(L.b.i);
     });
+    /* Локти и плечи: если тяга от кривошипа держится за раму цепочкой деталей на одиночных штифтах, она в этих штифтах сгибается.
+       Возвращает, с какой стороны штифт сидит неподвижно */
+    function elbows(hinge) {
+      var up = list.map(function (P, q) { return q; }), hold = {}, edges, crank = {}, starts = [], b0, more = true, seen = {};
+      function uf(q) { while (up[q] !== q) q = up[q] = up[up[q]]; return q; }
+      if (!motors.length) return hold;
+      links.forEach(function (L) { if (!L.motor && (L.type === 'stud' || L.type === 'tyre' || L.type === 'cross')) up[uf(L.a.i)] = uf(L.b.i); });
+      var pins = list.filter(function (P) { return P.t === 'pin' && !hinge[P.id]; });
+      function line(P, Q) { return Math.abs(Math.abs(dot(P.axis, Q.axis)) - 1) < 0.01 && len(cross(sub(P.p0, Q.p0), P.axis)) < 3; }
+      while (more) {   /* два штифта рядом держат жёстко — это одна деталь */
+        more = false; edges = {};
+        pins.forEach(function (P) {
+          var r = {}; P.inHoles.forEach(function (h) { r[uf(h.P.i)] = 1; }); r = Object.keys(r).map(Number).sort(function (x, y) { return x - y; });
+          for (var x = 0; x < r.length; x++) for (var y = x + 1; y < r.length; y++) { var k = r[x] + '-' + r[y]; (edges[k] = edges[k] || []).push(P); }
+        });
+        Object.keys(edges).some(function (k) { var e = edges[k]; if (!e.some(function (P) { return !line(P, e[0]); })) return false; var q = k.split('-'); up[uf(+q[0])] = uf(+q[1]); return (more = true); });
+      }
+      b0 = uf(motors[0].i);
+      list.forEach(function (P) { if (P.t !== 'pin' || !hinge[P.id]) return; P.inHoles.forEach(function (h) { if (h.type === 'f') crank[uf(h.P.i)] = 1; }); P.inHoles.forEach(function (h) { if (h.type !== 'f') starts.push(uf(h.P.i)); }); });
+      function lead(b, from) {
+        if (b === b0) return true;
+        if (seen[b]) return false; seen[b] = 1;
+        var ok = false;
+        Object.keys(edges).forEach(function (k) {
+          var q = k.split('-').map(Number), n = q[0] === b ? q[1] : q[1] === b ? q[0] : -1; if (n < 0 || n === from || crank[n]) return;
+          if (!lead(n, b)) return;
+          ok = true; edges[k].forEach(function (P) { hinge[P.id] = 1; hold[P.id] = {}; P.inHoles.forEach(function (h) { if (uf(h.P.i) === n) hold[P.id][h.P.i] = 1; }); });
+        });
+        return ok;
+      }
+      starts.forEach(function (r) { if (r !== b0 && !crank[r]) lead(r, -1); });
+      return hold;
+    }
     var base0 = motors.length ? rf(motors[0].i) : -1;
     var src = links.filter(function (L) { return L.motor; }).map(function (L) { return L.a.t === 'axle' ? L.a : L.b; });
     var info = { driven: [], ratio: null };

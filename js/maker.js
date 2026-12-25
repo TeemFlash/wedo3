@@ -4,7 +4,7 @@
    Верстак помнит последнюю модель, которая прошла проверку: её и получит ребёнок, даже если Claude не успеет закончить. */
 var MAKER = (function () {
   'use strict';
-  var FEW = 55;   /* меньше деталей — это ещё не модель, а механизм */
+  var FEW = 42, MANY = 75;   /* меньше — это ещё не модель, а механизм; больше — ребёнку долго и скучно собирать */
 
   function create() {
     var T = { idea: null, parts: [], swing: [], best: null, now: null, reviewed: false, edits: 0 };
@@ -72,6 +72,21 @@ var MAKER = (function () {
     }
     function answer(c, notes, extra) { return { ok: !c.errors.length, text: report(c, notes || []) + (extra ? '\n' + extra : ''), model: c.model, bad: c.bad, stand: c.model.stand }; }
 
+    /* Лишние детали: снаружи их почти не видно, а без них модель так же держится и работает */
+    function idle(c) {
+      if (!c.res.graph || c.errors.length) return [];
+      var st = c.model.stand, cur = c.model.parts, out = [], n = c.res.warnings.length;
+      var views = [[20, 40], [20, 140], [20, 220], [20, 320], [-20, 40]].map(function (v) { return { lat: v[0], lon: v[1] }; });
+      c.model.parts.filter(function (q) { var t = KIT.CAT[q.part].t; return (t === 'brick' || t === 'plate') && !/^(19071c01|21980|20844|20841)$/.test(q.part); }).map(function (q) {
+        var v = 0; views.forEach(function (l) { if (v < 0.2) v = Math.max(v, ASM.shown(c.res, q.id, l, st)); }); return { q: q, v: v };
+      }).filter(function (o) { return o.v < 0.2; }).sort(function (a, b) { return a.v - b.v; }).slice(0, 14).forEach(function (o) {
+        var m = {}, less = cur.filter(function (p) { return p !== o.q; }), r; for (var k in c.model) m[k] = c.model[k]; m.parts = less; m.steps = [];
+        r = KIT.validate(m, { grid: true, steps: false });
+        if (!r.errors.length && r.warnings.length <= n) { cur = less; out.push(o.q.id); }
+      });
+      return out;
+    }
+
     /* ---------- Действия ---------- */
     function start(t) {
       var m = typeof BASES !== 'undefined' && BASES.get(t.base), g;
@@ -82,8 +97,8 @@ var MAKER = (function () {
       /* хаб, мотор и прочее с именами, остальное b1, b2… — чтобы не путать с деталями Claude */
       var n = 0, map = {}; T.parts.forEach(function (q) { map[q.id] = /^d\d+$/.test(q.id) ? 'b' + (++n) : q.id; q.id = map[q.id]; });
       T.swing = m.swing.map(function (w) { return { part: map[w.part] || w.part, from: w.from, to: w.to }; });
-      var c = check();
-      return answer(c, [], 'Основа на столе:\n' + T.parts.map(line).join('\n') + '\n\nОсталось в наборе: ' + stock(true) + '.');
+      var c = check(), still = T.base.still ? 'Эта основа стоит на месте, а детям чаще нужен робот, который едет или идёт. Оставь её, только если в просьбе прямо сказано про такое движение или предмет сам стоит на месте. Иначе начни заново с run, walk или car.\n\n' : '';
+      return answer(c, [], still + 'Основа на столе:\n' + T.parts.map(line).join('\n') + '\n\nОсталось в наборе: ' + stock(true) + '.');
     }
     function edit(t) {
       var notes = [], ids = {};
@@ -126,13 +141,15 @@ var MAKER = (function () {
       var c = check(), miss = (t.signs || []).filter(function (s) { return !s.seen; });
       T.words = { how: t.how || '', program: t.program || '', blocks: t.blocks, look: t.look };
       if (c.errors.length) return answer(c, ['Закончить нельзя, пока есть ошибки.']);
-      if (left > 1 && T.parts.length < FEW) return answer(c, ['Рано заканчивать: всего ' + T.parts.length + ' деталей. Настоящая модель — 80–120. Дострой форму и отделку.']);
+      if (left > 1 && T.parts.length < FEW) return answer(c, ['Рано заканчивать: всего ' + T.parts.length + ' деталей. Обычно выходит 45–65. Дострой форму и главные признаки.']);
       if (left > 1 && miss.length) return answer(c, ['Рано заканчивать, ты сам видишь, чего не хватает: ' + miss.map(function (s) { return s.sign + (s.fix ? ' (' + s.fix + ')' : ''); }).join('; ') + '. Исправь это через edit_model.']);
       if (left > 2 && !T.reviewed) {
         T.reviewed = true;
-        var a = answer(c, []); a.big = true;
+        var a = answer(c, []), spare = idle(c), num = T.parts.length; a.big = true;
         a.text = 'Проверка пройдена, но прежде чем отдать модель ребёнку, посмотри на неё ещё раз, крупно и строго, как покупатель в магазине игрушек.\nТы обещал: ' + T.idea.signs.join('; ') + '.\n' +
           '1. Узнает ли это ребёнок без подписи? Что больше всего мешает?\n2. Верны ли пропорции: голова, тело, руки, ноги, хвост?\n3. Есть ли голые места, дыры, торчащие палки, случайные цвета, открытый белый хаб?\n4. Симметрична ли модель там, где должна быть?\n' +
+          (spare.length ? '5. Лишние детали: ' + spare.join(', ') + '. Их почти не видно, и без них модель так же держится. Сними их, если они ничего не скрепляют для прочности.\n' : '') +
+          (num > MANY ? 'Деталей ' + num + ' — это много. Замени мелкие детали крупными и сними то, что не меняет ни вид, ни движение, чтобы осталось не больше ' + MANY + '.\n' : '') +
           'Выбери 2–4 самых заметных недостатка, исправь их одним-двумя edit_model и снова вызови finish_model. ' + bare(c);
         return a;
       }
