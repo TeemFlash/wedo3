@@ -272,3 +272,9 @@ u9219  FILE 45300 - u9219.dat
 29219  =Technic Pin Joiner Round with Slot
     Авторы: Andy Westrate [westrate]; James Jessiman; Mark Kennedy [mkennedy]; Max Martin Richter [MMR1988]; Niels Karsdorp [nielsk]; Philippe Hurbain [Philo]; [PTadmin]
     Лицензия: Licensed under CC BY 4.0 : see CAreadme.txt; Redistributable under CCAL version 2.0 : see CAreadme.txt
+2458  Brick  1 x  2 with Pin
+    Авторы: Guy Vivan [guyvivan]; James Jessiman; Niels Karsdorp [nielsk]; Tore Eriksson [Tore_Eriksson]
+    Лицензия: Licensed under CC BY 4.0 : see CAreadme.txt; Redistributable under CCAL version 2.0 : see CAreadme.txt
+32013  Technic Angle Connector #1
+    Авторы: Donald Sutter [technog]; Guy Vivan [guyvivan]; James Jessiman; Lutz Uhlmann [El-Lutzo]; Mark Kennedy [mkennedy]; Massimo Maso [Sirio]; Michael Heidemann [mikeheide]; Niels Karsdorp [nielsk]; Philippe Hurbain [Philo]; Steffen [Steffen]; Thomas Woelk [t.woelk]
+    Лицензия: Redistributable under CCAL version 2.0 : see CAreadme.txt

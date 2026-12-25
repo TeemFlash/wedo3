@@ -12,7 +12,7 @@
   };
   function kicon(n, s) { return '<svg class="ico" width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + KIND_ICON[n] + '</svg>'; }
 
-  var S = { lib: 'dumper', kind: 'bench', opts: { dist: true }, imported: null, ai: null, pages: [], title: '', token: 0, busy: false };
+  var S = { lib: 'loco', kind: 'bench', opts: { dist: true }, imported: null, ai: null, pages: [], title: '', token: 0, busy: false };
 
   function toast(t, ms) {
     var el = $('#toast'); el.textContent = t; el.classList.add('on');
@@ -233,7 +233,7 @@
       var t = $('#askText').value.trim(); if (!t) return;
       if (AI.hasKey()) { askClaude(t); if (document.activeElement) document.activeElement.blur(); return; }
       var dist = !/без\s+(датчик|сенсор)/i.test(t), hint = $('#askHint'), key = LIB.find(t), r = key ? null : MODELS.parseRequest(t);
-      if (r && r.kind !== 'bench') { r = null; key = 'rover'; }
+      if (r && r.kind !== 'bench') { r = null; key = 'loco'; }
       if (!key && !r) {
         hint.innerHTML = 'Такой модели у меня пока нет. Есть ' + LIB.all().map(function (d) { return d.name.toLowerCase(); }).join(', ') + '. Чтобы собирать что угодно, добавь ключ Claude в <a href="settings.html">Настройках</a>.';
         hint.classList.add('warn'); return;

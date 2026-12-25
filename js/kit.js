@@ -36,7 +36,11 @@ var KIT = (function () {
   fix('15535', function (g) { g.h = [[0, 4, 0, 1, 'r', 0, 8]]; });
   fix('4727', function (g) { g.h = [[0, 12, 0, 1, 'x', 0, 24]]; });
   fix('98262', function (g) { g.h = [[0, 12, 0, 1, 'x', 0, 24]]; });
-  fix('4185', function (g) { g.h = [[0, 0, 0, 2, 'x', -5, 5]]; });
+  /* шкив: крестовое отверстие в центре и круглые на расстоянии 20 — в них ставят палец кривошипа, он держится трением ('f') */
+  fix('4185', function (g) { g.h = [[0, 0, 0, 2, 'x', -5, 5], [0, -20, 0, 2, 'f', -5, 5], [0, 20, 0, 2, 'f', -5, 5]]; });
+  fix('2458', function (g) { g.b = [-20, 0, -10, 20, 24, 10]; g.h = []; g.pin = [0, 10, -20]; });   /* кирпич с гладким штифтом: на нём деталь крутится */
+  fix('32013', function (g) { g.boxes = [[-10, -9, -9, 10, 9, 9], [-9, -9, -30, 9, 9, -9]]; g.h = [[0, 0, 0, 0, 'r', -10, 10], [0, 0, -20, 2, 'x', -30, -10]]; });
+  fix('60474', function (g) { g.h = [[0, 4, 0, 1, 'r', 0, 8]]; });
   fix('32012', function (g) { g.h = [[0, 0, 0, 0, 'x', -20, 20]]; });
   fix('32474', function (g) { g.h = [[0, -2, 0, 1, 'x', -10, 6]]; });
   fix('59443', function (g) { g.h = [[0, 0, 0, 2, 'x', -20, 20]]; });
@@ -44,7 +48,6 @@ var KIT = (function () {
   fix('29219', function (g) { g.h = [[0, 0, 0, 0, 'r', -20, 20]]; });
   fix('73587', function (g) { g.h = []; g.boxes = [[-7, 0, -7, 7, 8, 7], [-3, -38, -3, 3, 0, 3]]; });
   fix('61485', function (g) { g.boxes = [[-40, 0, -40, 40, 8, 40]]; g.turn = [0, 0, 0]; });   /* на неё сверху щёлкает 60474 и крутится */
-  fix('60474', function (g) { g.h = []; });
   fix('42022', function (g) { g.boxes = [[-10, 0, -20, 10, 24, 20], [-10, 4, -60, 10, 24, -20], [-10, 11, -85, 10, 24, -60], [-10, 18, -100, 10, 24, -85]]; });
   fix('50950', function (g) { g.boxes = [[-10, 0, 10, 10, 24, 30], [-10, 6, -10, 10, 24, 10], [-10, 16, -30, 10, 24, -10]]; });
   fix('18746', function (g) { g.foot = [-10, -20, 10, 20]; g.boxes = [[-16, 0, -36, 16, 8, 36]]; });
@@ -113,6 +116,8 @@ var KIT = (function () {
     '2815': { t: 'tyre', d: 'резинка на шкив 4185: получается узкое колесо' },
     '32012': { t: 'reel', d: 'катушка для верёвки, крестовое отверстие вдоль X' }, '32474': { t: 'bush', d: 'шарик с крестовым отверстием вдоль Y' },
     '59443': { t: 'joiner', d: 'соединитель двух осей в одну линию, вдоль Z' }, '45590': { t: 'joiner', d: 'резиновый соединитель двух параллельных осей' },
+    '2458': { t: 'brick', d: 'кирпич 1×2 с гладким штифтом сбоку (в сторону z<0): на нём крутится балка или колесо' },
+    '32013': { t: 'joiner', d: 'наконечник тяги: круглое отверстие вдоль X, ось вставляется со стороны z<0' },
     '29219': { t: 'joiner', d: 'трубка-соединитель штифтов вдоль X' }, '18651': { t: 'axle', d: 'ось 2 со штифтом' },
     '85544': { t: 'belt', d: 'красный ремень 24 мм: натягивается на два шкива (поле on: [шкив, шкив]), лучшее расстояние между осями 40–80' },
     '85546': { t: 'belt', d: 'жёлтый ремень 33 мм: на два шкива с расстоянием между осями 60–110' },
@@ -130,7 +135,7 @@ var KIT = (function () {
     ['92013:43', 4], ['57909:72', 2], ['17114:0', 1], ['32474:191', 4], ['59443:71', 2], ['32530:0', 4], ['15535:72', 2], ['6143:43', 4], ['87087:15', 2],
     ['18674:15', 2], ['44728:15', 2], ['4727:10', 1], ['98262:4', 1], ['18746:191', 2], ['32012:72', 1], ['2815:0', 2], ['98138p07:15', 2], ['14769p01:15', 2],
     ['3062b:34', 2], ['3062b:36', 2], ['3062b:46', 2], ['4185:43', 6], ['85544:4', 2], ['85546:14', 2], ['73587:15', 2], ['23241:0', 1], ['6588:47', 1],
-    ['45590:0', 2], ['18651:0', 2], ['29219:10', 2]].forEach(function (e) { SET[e[0]] = e[1]; });
+    ['45590:0', 2], ['18651:0', 2], ['29219:10', 2], ['2458:71', 4], ['32013:15', 2]].forEach(function (e) { SET[e[0]] = e[1]; });
   var COLOR_NAMES = { 0: 'чёрный', 4: 'красный', 10: 'зелёный', 14: 'жёлтый', 15: 'белый', 19: 'бежевый', 27: 'салатовый', 71: 'светло-серый', 72: 'тёмно-серый', 191: 'оранжевый', 322: 'лазурный', 43: 'прозрачный голубой', 47: 'прозрачный', 34: 'прозрачный зелёный', 36: 'прозрачный красный', 46: 'прозрачный жёлтый' };
 
   /* ---------- Повороты ---------- */
@@ -243,6 +248,14 @@ var KIT = (function () {
     if (motors.length !== 1) err('В модели должен быть ровно один мотор 21980.');
     var sensors = list.filter(function (P) { return P.part === '20844' || P.part === '20841'; });
     if (motors.length + sensors.length > 2) warns.push('У хаба два порта: мотор и один датчик работают одновременно.');
+    /* штекер занимает 34×20 и выступает на 25 LDU: перед разъёмами должно быть пусто, иначе мотор и датчик не подключить */
+    if (hubs.length === 1) {
+      var shut = [], ways = [[-37, 1, 81, -3, 21, 106], [3, 1, 81, 37, 21, 106]].filter(function (b) {
+        var z = box(hubs[0], b), who = list.filter(function (P) { return P !== hubs[0] && P.boxes.some(function (q) { return q[0] < z[3] - 1 && z[0] < q[3] - 1 && q[1] < z[4] - 1 && z[1] < q[4] - 1 && q[2] < z[5] - 1 && z[2] < q[5] - 1; }); });
+        who.forEach(function (P) { if (shut.indexOf(P.label) < 0) shut.push(P.label); }); return !who.length;
+      }).length;
+      if (ways < Math.min(2, motors.length + sensors.length)) err('Штекер не войдёт в разъём хаба: мешает ' + shut.join(', ') + '. Перед стороной хаба с разъёмами (z = 8 при rot I) нужно 1,5 свободных шипа.');
+    }
 
     /* ---- соединения ---- */
     var links = [], linked = {};
@@ -261,15 +274,15 @@ var KIT = (function () {
       if (!studs.length) return;
       bricks.forEach(function (B) {
         if (A === B || B.part === '15535x') return;
-        var bot = B.g.bot != null ? B.g.bot : B.g.b[4], f = B.g.foot || [B.g.b[0], B.g.b[2], B.g.b[3], B.g.b[5]], n = 0, sd = null;
+        var bot = B.g.bot != null ? B.g.bot : B.g.b[4], f = B.g.foot || [B.g.b[0], B.g.b[2], B.g.b[3], B.g.b[5]], n = 0, sd = null, at = [0, 0, 0];
         studs.forEach(function (s) {
           var q = lp(B, s.p), d = ld(B, s.d);
-          if (d[1] < -0.99 && Math.abs(q[1] - bot) < 0.6 && (sd = s.d) && q[0] > f[0] + 4 && q[0] < f[2] - 4 && q[2] > f[1] + 4 && q[2] < f[3] - 4) n++;
+          if (d[1] < -0.99 && Math.abs(q[1] - bot) < 0.6 && (sd = s.d) && q[0] > f[0] + 4 && q[0] < f[2] - 4 && q[2] > f[1] + 4 && q[2] < f[3] - 4) { n++; at = add(at, s.p, 1); }
         });
         (B.g.feet || []).forEach(function (e) {   /* второй уровень снизу: боковые полки хаба */
-          studs.forEach(function (s) { var q = lp(B, s.p), d = ld(B, s.d); if (d[1] < -0.99 && Math.abs(q[1] - e[0]) < 0.6 && (sd = s.d) && q[0] > e[1] + 4 && q[0] < e[3] - 4 && q[2] > e[2] + 4 && q[2] < e[4] - 4) n++; });
+          studs.forEach(function (s) { var q = lp(B, s.p), d = ld(B, s.d); if (d[1] < -0.99 && Math.abs(q[1] - e[0]) < 0.6 && (sd = s.d) && q[0] > e[1] + 4 && q[0] < e[3] - 4 && q[2] > e[2] + 4 && q[2] < e[4] - 4) { n++; at = add(at, s.p, 1); } });
         });
-        if (n) link(A, B, 'stud', { n: n, d: sd });
+        if (n) link(A, B, 'stud', { n: n, d: sd, at: [at[0] / n, at[1] / n, at[2] / n] });
       });
       /* поворотный круг */
       if (A.part === '60474') list.filter(function (T) { return T.part === '61485'; }).forEach(function (T) {
@@ -289,9 +302,9 @@ var KIT = (function () {
         holes.push({ P: H, c: c, d: d, type: h[4], e0: e0, e1: e1, motor: H.part === '21980' && h[4] === 'x' });
       });
     });
-    var shafts = list.filter(function (P) { return P.t === 'axle' || P.t === 'pin'; });
+    var shafts = list.filter(function (P) { return P.t === 'axle' || P.t === 'pin' || P.g.pin; });
     shafts.forEach(function (S) {
-      var d = wd(S, [1, 0, 0]), p0 = wp(S, 0, 0, 0), lo = S.g.b[0], hi = S.g.b[3];
+      var pn = S.g.pin, d = wd(S, pn ? [0, 0, -1] : [1, 0, 0]), p0 = pn ? wp(S, pn[0], pn[1], pn[2]) : wp(S, 0, 0, 0), lo = pn ? -10 : S.g.b[0], hi = pn ? 10 : S.g.b[3];
       S.axis = d; S.p0 = p0; S.span = [lo, hi];
       S.inHoles = [];
       holes.forEach(function (h) {
@@ -301,7 +314,7 @@ var KIT = (function () {
         var t0 = dot(sub(h.e0, p0), d), t1 = dot(sub(h.e1, p0), d);
         var a = Math.max(Math.min(t0, t1), lo), b = Math.min(Math.max(t0, t1), hi);
         if (b - a < 3) return;
-        var kind = h.type === 'x' ? (S.t === 'pin' ? 'round' : 'cross') : 'round';
+        var kind = h.type === 'f' ? 'cross' : h.type === 'x' ? (S.t === 'pin' ? 'round' : 'cross') : 'round';
         S.inHoles.push(h);
         link(S, h.P, kind, { motor: h.motor && kind === 'cross' });
       });
@@ -378,6 +391,14 @@ var KIT = (function () {
       if (!s) return null;
       var a = s.axis.map(Math.abs); return a.indexOf(Math.max(a[0], a[1], a[2]));
     }
+    /* круглые детали сравниваем как цилиндры: угол коробки рядом с шестерёнкой — ещё не столкновение */
+    function touches(P, own, o) {
+      if (!ROTATING[P.t] && P.t !== 'tyre' && P.t !== 'axle' && P.t !== 'pin') return true;
+      var d = P.t === 'axle' || P.t === 'pin' || P.t === 'reel' ? wd(P, [1, 0, 0]) : wd(P, [0, 0, 1]), q = d.map(Math.abs).indexOf(Math.max(Math.abs(d[0]), Math.abs(d[1]), Math.abs(d[2])));
+      if (Math.abs(d[q]) < 0.999) return true;
+      var s = 0, r = 0; for (var n = 0; n < 3; n++) if (n !== q) { var c = (own[n] + own[n + 3]) / 2, v = Math.max(o[n] - c, 0, c - o[n + 3]); s += v * v; r = Math.max(r, (own[n + 3] - own[n]) / 2); }
+      return Math.sqrt(s) < r - 1.5;
+    }
     var hits = 0;
     for (i = 0; i < list.length; i++) for (j = i + 1; j < list.length; j++) {
       var A2 = list[i], B2 = list[j], k = isLinked(A2, B2);
@@ -387,7 +408,7 @@ var KIT = (function () {
       A2.boxes.forEach(function (a) { B2.boxes.forEach(function (b) {
         var o = [0, 1, 2].map(function (q) { return Math.min(a[q + 3], b[q + 3]) - Math.max(a[q], b[q]); });
         if (sh != null && o[sh] <= 3) return;  /* соседи на одной оси чуть касаются — это нормально */
-        if (o[0] > 1.5 && o[1] > 1.5 && o[2] > 1.5 && (!worst || o[0] * o[1] * o[2] > worst[0] * worst[1] * worst[2])) worst = o;
+        if (o[0] > 1.5 && o[1] > 1.5 && o[2] > 1.5 && touches(A2, a, b) && touches(B2, b, a) && (!worst || o[0] * o[1] * o[2] > worst[0] * worst[1] * worst[2])) worst = o;
       }); });
       if (worst && hits++ < 12) err(A2.label + ' и ' + B2.label + ' пересекаются ' + (GRID ? '(перекрытие: ' + r2(worst[0] / 20) + ' шипа по x, ' + r2(worst[1] / 8) + ' пластины по высоте, ' + r2(worst[2] / 20) + ' шипа по z).' : '(перекрытие по X/Y/Z: ' + worst.map(r1).join(' / ') + ' LDU).'));
     }
@@ -427,6 +448,7 @@ var KIT = (function () {
     /* ---- механизм: что крутит мотор ----
        жёсткие тела: шипы, крестовые отверстия, шины и штифты (кроме шарниров hinge) */
     var hinge = {}; model.parts.forEach(function (q) { if (q.hinge) hinge[q.id] = 1; });
+    list.forEach(function (P) { if (P.t === 'pin' && P.inHoles.some(function (h) { return h.type === 'f'; })) hinge[P.id] = 1; });   /* палец кривошипа: тяга на нём крутится */
     var rp = list.map(function (P, q) { return q; });
     function rf(q) { while (rp[q] !== q) q = rp[q] = rp[rp[q]]; return q; }
     links.forEach(function (L) {
@@ -437,38 +459,6 @@ var KIT = (function () {
     var src = links.filter(function (L) { return L.motor; }).map(function (L) { return L.a.t === 'axle' ? L.a : L.b; });
     var info = { driven: [], ratio: null };
     if (motors.length === 1 && !src.length) err('В выход мотора (крестовое отверстие в точке ' + fmt(wp(motors[0], 0, 26, -20)) + ', направление ' + fdir(wd(motors[0], [0, 0, -1])) + ') не вставлена ось.');
-    /* прокручиваем каждую ведомую часть и смотрим, не заденет ли она остальное */
-    function sweep(root, ms) {
-      if (root === base0) return;
-      var axl = ms.filter(function (P) { return P.t === 'axle' && P.inHoles.some(function (h) { return h.type === 'r' || h.motor; }); })[0] || ms.filter(function (P) { return P.t === 'axle'; })[0];
-      if (!axl) return;
-      var big = ms.filter(function (P) { return !ROTATING[P.t] && P.t !== 'axle' && P.t !== 'tyre' && P.t !== 'pin'; });
-      if (!big.length) return;
-      var lim = [0, 360];
-      (model.swing || []).forEach(function (w) { if (ms.some(function (P) { return P.id === w.part; })) lim = [w.from, w.to]; });
-      info.moving = (info.moving || []).concat([{ parts: ms.map(function (P) { return P.id; }), axis: axl.axis, point: axl.p0, from: lim[0], to: lim[1] }]);
-      var pts = [];
-      big.forEach(function (P) { P.boxes.forEach(function (b) {
-        var g = [0, 1, 2].map(function (q) { var lo = b[q] + 1, hi = b[q + 3] - 1, n = Math.max(1, Math.ceil((hi - lo) / 9)), a = []; for (var z = 0; z <= n; z++) a.push(lo + (hi - lo) * z / n); return a; });
-        g[0].forEach(function (x, i) { g[1].forEach(function (y, j) { g[2].forEach(function (z, k) {
-          if (i && j && k && i < g[0].length - 1 && j < g[1].length - 1 && k < g[2].length - 1) return;
-          pts.push([x, y, z, P]);
-        }); }); });
-      }); });
-      var others = list.filter(function (P) { return rf(P.i) !== root && !isLinked(P, axl); }), d = axl.axis, p0 = axl.p0, bad = {};
-      for (var an = lim[0]; an <= lim[1]; an += 7.5) {
-        var t = an * Math.PI / 180, c = Math.cos(t), sn = Math.sin(t);
-        pts.forEach(function (q) {
-          var v = [q[0] - p0[0], q[1] - p0[1], q[2] - p0[2]], cr = cross(d, v), dv = dot(d, v) * (1 - c);
-          var w = [p0[0] + v[0] * c + cr[0] * sn + d[0] * dv, p0[1] + v[1] * c + cr[1] * sn + d[1] * dv, p0[2] + v[2] * c + cr[2] * sn + d[2] * dv];
-          others.forEach(function (O) {
-            if (bad[O.id] || isLinked(O, q[3])) return;
-            if (O.boxes.some(function (b) { return w[0] > b[0] + 1 && w[0] < b[3] - 1 && w[1] > b[1] + 1 && w[1] < b[4] - 1 && w[2] > b[2] + 1 && w[2] < b[5] - 1; })) bad[O.id] = [q[3], an, O];
-          });
-        });
-      }
-      Object.keys(bad).slice(0, 4).forEach(function (k) { var b = bad[k]; err('Механизм заденет: ' + b[0].label + ' при повороте на ' + r1(b[1]) + '° ударит по ' + b[2].label + '.'); });
-    }
     if (src.length) {
       var speed = {}, q0 = rf(src[0].i), queue = [q0], members = function (r) { return list.filter(function (P) { return rf(P.i) === r; }); };
       speed[q0] = 1;
@@ -495,12 +485,15 @@ var KIT = (function () {
       Object.keys(speed).filter(function (k2) { return !/u$/.test(k2); }).forEach(function (k2) {
         var ms = members(+k2).filter(function (P) { return P.t !== 'axle'; });
         info.driven.push({ parts: members(+k2).map(function (P) { return P.id; }), names: ms.map(function (P) { return P.name; }), speed: speed[k2] });
-        sweep(+k2, members(+k2));
       });
       var useful = info.driven.some(function (d) { return d.names.length; }) || info.rack;
       if (!useful) err('Мотор крутит пустую ось: на ней нет ни шестерёнки, ни колеса, ни червяка.');
       var slow = info.driven.filter(function (d) { return d.names.length; }).map(function (d) { return Math.abs(d.speed); });
       if (slow.length) info.ratio = Math.min.apply(null, slow);
+      if (typeof PHYS !== 'undefined') {
+        var ph = PHYS.run({ list: list, links: links, rf: rf, base: base0, speed: speed, model: model, isLinked: isLinked, wp: wp, wd: wd, lp: lp, fmt: fmt, fdir: fdir });
+        ph.errors.forEach(err); warns = warns.concat(ph.warnings); info.moving = ph.info.moving; info.linked = ph.info.linked; info.phys = ph.info;
+      }
     }
     /* шестерёнки, которые ни с чем не сцеплены и не на моторной оси */
     if (src.length) {
@@ -683,28 +676,7 @@ var KIT = (function () {
     return out;
   }
   function norm(v) { var l = len(v) || 1; return [v[0] / l, v[1] / l, v[2] / l]; }
-  function bez(p0, p1, p2, p3, n) {
-    var o = [];
-    for (var i = 0; i <= n; i++) { var t = i / n, s = 1 - t; o.push([0, 1, 2].map(function (q) { return s * s * s * p0[q] + 3 * s * s * t * p1[q] + 3 * s * t * t * p2[q] + t * t * t * p3[q]; })); }
-    return o;
-  }
   function add(a, d, k) { return [a[0] + d[0] * k, a[1] + d[1] * k, a[2] + d[2] * k]; }
-  /* Провод мотора или датчика до порта хаба. via — точки, через которые его провести. */
-  function cable(dev, hub, port, via) {
-    var P = place(dev), H = place(hub), px = port < 0 ? -20 : 20;
-    var s0, d0;
-    if (dev.part === '21980') { s0 = wp(P, 0, -1, 96); d0 = norm(wd(P, [0, -0.6, 0.8])); } else { s0 = wp(P, -37, 10, 0); d0 = wd(P, [-1, 0, 0]); }
-    var s1 = wp(H, px, 11, 94), d1 = wd(H, [0, 0, 1]);
-    var pts = [s0].concat(via || [], [s1]), path = [];
-    for (var i = 0; i < pts.length - 1; i++) {
-      var a = pts[i], b = pts[i + 1], L = len(sub(b, a)), k = pts.length === 2 ? Math.max(45, L * 0.55) : Math.max(24, L * 0.4);
-      var da = i === 0 ? d0 : norm(sub(pts[i + 1], pts[i - 1])), db = i + 2 === pts.length ? d1 : norm(sub(pts[i], pts[i + 2]));
-      var seg = bez(a, add(a, da, k), add(b, db, k), b, 26);
-      path = path.concat(i ? seg.slice(1) : seg);
-    }
-    return [{ id: 'cable', color: 0, path: path, ribbon: true, up0: dev.part === '21980' ? norm(wd(P, [0, -0.8, -0.6])) : wd(P, [0, -1, 0]), up1: wd(H, [0, -1, 0]) },
-      { id: 'u9219', color: 47, m: wp(H, px, 11, 80).concat(mmul(parseRot(hub.rot), ROT.Y180)) }];
-  }
   function place(q) { return { p: q.pos, R: parseRot(q.rot) }; }
   function item(q, by) {
     var c = CAT[q.part];
@@ -720,29 +692,34 @@ var KIT = (function () {
     var by = {}, items = {};
     model.parts.forEach(function (q) { by[q.id] = q; });
     model.parts.forEach(function (q) { items[q.id] = item(q, by); });
-    var hub = model.parts.filter(function (q) { return q.part === '19071c01'; })[0], res = validate(model), pl = plan(model, res), subs = {};
+    var hub = model.parts.filter(function (q) { return q.part === '19071c01'; })[0], res = validate(model), pl = plan(model, res), subs = {}, twins = {};
     Object.keys(items).forEach(function (id) { items[id].key = id; });
-    return {
+    var book = {
       title: model.title || 'Модель', key: model.key,
-      steps: model.steps.map(function (s, n) {
-        var o = { moves: pl[n].moves, mesh: pl[n].mesh, text: s.text, parts: (s.parts || []).map(function (id) { return items[id]; }).filter(Boolean) };
-        if (s.cable && hub && by[s.cable]) { o.cable = by[s.cable].part; o.parts = cable(by[s.cable], hub, s.port || 1, s.via); }
-        if (typeof s.sub === 'string') { o.sub = s.sub; subs[s.sub] = (subs[s.sub] || []).concat(o.parts); }
-        if (s.attach) { o.attach = s.attach; o.subParts = subs[s.attach] || []; }
-        if (s.look) o.look = s.look;
+      steps: model.steps.filter(function (s) {
+        if (s.twin) { if (s.sub) twins[s.twin] = (twins[s.twin] || []).concat((s.parts || []).map(function (id) { return items[id]; }).filter(Boolean)); return false; }   /* второй такой же узел: отдельно не показываем */
+        return !s.cable;
+      }).map(function (s) {
+        var n = model.steps.indexOf(s), o = { moves: pl[n].moves, mesh: pl[n].mesh, text: s.text, parts: (s.parts || []).map(function (id) { return items[id]; }).filter(Boolean) };
+        if (typeof s.sub === 'string') { o.sub = s.sub; subs[s.sub] = (subs[s.sub] || []).concat(o.parts); if (twins[s.sub]) o.times = 2; }
+        if (s.attach) { o.attach = s.attach; o.subParts = o.one = subs[s.attach] || []; if (twins[s.attach]) { o.times = 2; o.subParts = o.one.concat(twins[s.attach]); } }
+        if (s.look) o.look = s.look; if (s.tip) o.tip = s.tip;
         if (s.dir) o.dir = s.dir;
         return o;
       }),
       look: model.look && typeof model.look.lat === 'number' ? { lat: model.look.lat, lon: model.look.lon } : { lat: 28, lon: 145 },
-      how: model.how || model.about || '', program: model.program || '', blocks: model.blocks, moving: movingIds(model, res), spins: spins(model, res), sensors: model.sensors,
+      how: model.how || model.about || '', program: model.program || '', blocks: model.blocks, wired: model.wired, moving: movingIds(model, res), spins: spins(model, res), sensors: model.sensors,
       finish: [model.how, model.program].filter(Boolean).join(' '),
       ai: true
     };
+    book.twins = [].concat.apply([], Object.keys(twins).map(function (k) { return twins[k]; }));
+    return book;
   }
   /* какие детали крутит мотор — для страницы «Как это работает» */
   function movingIds(model, res) {
     var out = {};
     if (res.info && res.info.driven) res.info.driven.forEach(function (d) { d.parts.forEach(function (id) { out[id] = d.speed; }); });
+    if (res.info && res.info.linked) Object.keys(res.info.linked).forEach(function (id) { out[id] = 0; });   /* тяги и рычаги, которые двигает кривошип */
     return out;
   }
   /* куда крутится каждая часть механизма: знак скорости вокруг оси вала. Точка касания двух шестерёнок движется одинаково */

@@ -3,7 +3,7 @@
   'use strict';
   var $ = function (s) { return document.querySelector(s); };
   var READY = LIB.all().map(function (d) {
-    var m = LIB.get(d.key, { dist: true }), n = m.parts.length, k = m.steps.length;
+    var m = LIB.get(d.key, { dist: true }), n = m.parts.length, k = m.steps.filter(function (s) { return !s.twin; }).length;
     return { title: d.title, note: d.short, meta: n + ' ' + BOOK.plural(n, 'деталь', 'детали', 'деталей') + ' · ' + k + ' ' + BOOK.plural(k, 'шаг', 'шага', 'шагов'), pic: 'icons/lib/' + d.key + '.webp', src: { lib: d.key, opts: { dist: true } } };
   });
   var SMALL = [

@@ -22,8 +22,9 @@ var BOOK = (function () {
   function mine() {
     var list;
     try { list = JSON.parse(localStorage.getItem(MKEY)) || []; } catch (e) { list = []; }
-    /* старые модели (домик, вертушка) больше не собираются — прячем их */
+    /* старые модели (домик, машинка, самосвал) больше не собираются — прячем их */
     if (typeof MODELS !== 'undefined') list = list.filter(function (x) { return !x.src || !x.src.kind || MODELS.has(x.src.kind); });
+    if (typeof LIB !== 'undefined') list = list.filter(function (x) { return !x.src || !x.src.lib || LIB.info(x.src.lib); });
     return list;
   }
   function saveMine(list) { try { localStorage.setItem(MKEY, JSON.stringify(list)); return true; } catch (e) { return false; } }
@@ -69,16 +70,15 @@ var BOOK = (function () {
 
 
   /* ---------- Рисование страниц ----------
-     Оформление как в книжках LEGO: слева список деталей шага в натуральном масштабе, большой номер,
-     новые детали висят рядом со своим местом, красная стрелка показывает, куда их ставить.
-     Узлы собираются в синей рамке со своей нумерацией. */
-  var RED = '#e3262e', BOX = '#d3e8f6', BOXL = '#8dbbd9', SUBC = '#2f6fde';
+     Оформление как в книжках LEGO: белая страница, большой номер шага и голубая рамка с деталями рядом с ним,
+     новые детали стоят на своём месте и обведены красным. Если детали на месте не видно, она висит рядом, а тонкая
+     стрелка показывает, куда её вставить. Узлы собираются отдельно, готовый узел — в кремовой рамке. */
+  var RED = '#e3262e', BOX = '#cfe5fa', CREAM = '#fdf0d3', LINE = '#1b2430';
   function page(tint) {
     var c = document.createElement('canvas'); c.width = PW; c.height = PH;
     var g = c.getContext('2d');
-    var gr = g.createLinearGradient(0, 0, 0, PH);
-    gr.addColorStop(0, tint ? tint[0] : '#f3f8fc'); gr.addColorStop(1, tint ? tint[1] : '#ffffff');
-    g.fillStyle = gr; g.fillRect(0, 0, PW, PH);
+    if (tint) { var gr = g.createLinearGradient(0, 0, 0, PH); gr.addColorStop(0, tint[0]); gr.addColorStop(1, tint[1]); g.fillStyle = gr; } else g.fillStyle = '#fff';
+    g.fillRect(0, 0, PW, PH);
     return { c: c, g: g };
   }
   function font(g, size, weight) { g.font = (weight || 800) + ' ' + size + 'px ' + FONT; }
@@ -98,14 +98,12 @@ var BOOK = (function () {
     return l.length;
   }
   function footer(p, title, n, total) {
-    var g = p.g, x = 70, w = PW - 140, y = PH - 34;
-    if (p.nofoot) return;
-    rr(g, x, y, w, 8, 4); g.fillStyle = '#dbe6ef'; g.fill();
-    rr(g, x, y, Math.max(w * (n - 1) / Math.max(total - 1, 1), 12), 8, 4); g.fillStyle = BLUE; g.fill();
-    font(g, 22, 800); g.fillStyle = INK2; g.textBaseline = 'alphabetic';
-    g.textAlign = 'left'; g.fillText(title, x, y - 14);
-    g.textAlign = 'right'; g.fillText(n + ' / ' + total, x + w, y - 14); g.textAlign = 'left';
+    var g = p.g; if (p.nofoot) return;
+    font(g, 22, 800); g.fillStyle = '#8a94a3'; g.textBaseline = 'alphabetic';
+    g.textAlign = 'left'; g.fillText(title, 56, PH - 30);
+    g.textAlign = 'right'; g.fillText(n + ' / ' + total, PW - 56, PH - 30); g.textAlign = 'left';
   }
+  function frame(g, x, y, w, h, fill, r) { rr(g, x, y, w, h, r || 12); g.fillStyle = fill; g.fill(); g.lineWidth = 3; g.strokeStyle = LINE; g.stroke(); }
   function fitDraw(g, img, x, y, w, h) {
     var s = Math.min(w / img.width, h / img.height);
     var dw = img.width * s, dh = img.height * s;
@@ -126,7 +124,7 @@ var BOOK = (function () {
   }
   function coil() { var p = []; for (var i = 0; i < 90; i++) { var a = i * 0.28; p.push([Math.cos(a) * (18 + i * 0.12), -i * 0.12, Math.sin(a) * (18 + i * 0.12)]); } return p; }
   function crop(items, parts, k, L) {
-    var S = 1200, im = LD.snapshot(items, parts, { width: S, height: S, lat: L.lat, lon: L.lon, maxScale: k * 2, pad: 0.02, ao: true });
+    var S = 1200, im = LD.snapshot(items, parts, { width: S, height: S, lat: L.lat, lon: L.lon, maxScale: k * 2, pad: 0.02, book: true });
     var b = im.box, x = Math.floor(b[0]) - 6, y = Math.floor(b[1]) - 6, w = Math.ceil(b[2] - b[0]) + 12, h = Math.ceil(b[3] - b[1]) + 12;
     var c = document.createElement('canvas'); c.width = Math.max(w, 1); c.height = Math.max(h, 1);
     c.getContext('2d').drawImage(im, -x, -y);
@@ -136,7 +134,6 @@ var BOOK = (function () {
   function group(items) {
     var m = {}, list = [];
     items.forEach(function (it) {
-      if (it.id === 'cable' || it.id === 'u9219') return;
       var k = it.id + '/' + it.color;
       if (!m[k]) { m[k] = { it: it, id: it.id, color: it.color, n: 0 }; list.push(m[k]); }
       m[k].n++;
@@ -144,43 +141,41 @@ var BOOK = (function () {
     return list;
   }
 
-  /* Рамка с деталями шага. o: {x, y, maxW, maxH, row} → размеры. sub — готовый узел вместо деталей */
-  function callout(g, x, y, maxW, maxH, items, parts, L, sub) {
-    var gr = group(items), k = 1.25, cells, tries = 0, pad = 22, gap = 26;
-    if (sub) gr = [{ sub: sub, n: 1 }].concat(gr);
+  /* Рамка с деталями шага: сами детали в одном масштабе, под каждой — сколько их нужно. size — высота номера шага */
+  function callout(g, x, y, maxW, maxH, items, parts, L) {
+    var gr = group(items), k = 1.15, cells, tries = 0, pad = 18, gap = 24;
     if (!gr.length) return { w: 0, h: 0 };
     function build() {
       cells = gr.map(function (e) {
-        var c = e.sub ? crop(e.sub, parts, k * 0.62, L) : thumb(e.it, parts, k, L), z = e.sub ? 24 : 0;
-        return { e: e, c: c, w: Math.max(c.width / 2 + z, AXLE[e.id] ? 92 : 64), h: c.height / 2 + 40 + z };
+        var c = thumb(e.it, parts, k, L);
+        return { e: e, c: c, w: Math.max(c.width / 2, AXLE[e.id] ? 84 : 48), h: c.height / 2 + 36 };
       });
-      /* раскладываем рядами */
       var rows = [], cur = null;
       cells.forEach(function (c) {
         if (!cur || cur.w + gap + c.w > maxW - pad * 2) { cur = { w: c.w, h: c.h, c: [c] }; rows.push(cur); } else { cur.w += gap + c.w; cur.h = Math.max(cur.h, c.h); cur.c.push(c); }
       });
-      return { rows: rows, w: Math.max.apply(null, rows.map(function (r) { return r.w; })) + pad * 2, h: rows.reduce(function (s, r) { return s + r.h + 14; }, -14) + pad * 2 };
+      return { rows: rows, w: Math.max.apply(null, rows.map(function (r) { return r.w; })) + pad * 2, h: rows.reduce(function (s, r) { return s + r.h + 12; }, -12) + pad * 2 };
     }
     var lay = build();
-    while ((lay.h > maxH || lay.w > maxW) && tries++ < 7) { k *= 0.82; lay = build(); }
-    rr(g, x, y, lay.w, lay.h, 22); g.fillStyle = BOX; g.fill(); g.lineWidth = 3; g.strokeStyle = BOXL; g.stroke();
+    while ((lay.h > maxH || lay.w > maxW) && tries++ < 8) { k *= 0.85; lay = build(); }
+    frame(g, x, y, lay.w, lay.h, BOX);
     var cy = y + pad;
     lay.rows.forEach(function (r) {
       var cx = x + pad;
       r.c.forEach(function (c) {
-        var dw = c.c.width / 2, dh = c.c.height / 2, dx = cx + (c.w - dw) / 2, dy = cy + r.h - 40 - dh - (c.e.sub ? 12 : 0);
-        if (c.e.sub) { rr(g, dx - 10, dy - 10, dw + 20, dh + 20, 16); g.fillStyle = '#fff'; g.fill(); g.strokeStyle = SUBC; g.lineWidth = 4; g.stroke(); }
-        g.drawImage(c.c, dx, dy, dw, dh);
-        font(g, 32, 900); g.fillStyle = INK; g.textAlign = 'left'; g.fillText(c.e.n + '×', cx, cy + r.h - 6);
-        if (AXLE[c.e.id]) {
-          var bx = cx + 66, by = cy + r.h - 17; g.beginPath(); g.arc(bx + 4, by, 17, 0, 7); g.fillStyle = '#fff'; g.fill(); g.lineWidth = 3; g.strokeStyle = INK; g.stroke();
-          font(g, 22, 900); g.fillStyle = INK; g.textAlign = 'center'; g.fillText(AXLE[c.e.id], bx + 4, by + 8); g.textAlign = 'left';
-        }
+        var dw = c.c.width / 2, dh = c.c.height / 2;
+        g.drawImage(c.c, cx + (c.w - dw) / 2, cy + r.h - 36 - dh, dw, dh);
+        font(g, 28, 800); g.fillStyle = LINE; g.textAlign = 'left'; g.fillText(c.e.n + '×', cx + 2, cy + r.h - 4);
+        if (AXLE[c.e.id]) badge(g, cx + 62, cy + r.h - 14, AXLE[c.e.id]);
         cx += c.w + gap;
       });
-      cy += r.h + 14;
+      cy += r.h + 12;
     });
     return { w: lay.w, h: lay.h };
+  }
+  function badge(g, x, y, n) {   /* длина оси в кружке */
+    g.beginPath(); g.arc(x, y, 14, 0, 7); g.fillStyle = '#fff'; g.fill(); g.lineWidth = 2.5; g.strokeStyle = LINE; g.stroke();
+    font(g, 18, 800); g.fillStyle = LINE; g.textAlign = 'center'; g.fillText(n, x, y + 6.5); g.textAlign = 'left';
   }
 
   /* ---------- Модель шага ---------- */
@@ -208,115 +203,145 @@ var BOOK = (function () {
       g.moveTo(a[0] - uy * w / 2, a[1] + ux * w / 2); g.lineTo(e[0] - uy * w / 2, e[1] + ux * w / 2); g.lineTo(e[0] - uy * hw, e[1] + ux * hw);
       g.lineTo(b[0], b[1]); g.lineTo(e[0] + uy * hw, e[1] - ux * hw); g.lineTo(e[0] + uy * w / 2, e[1] - ux * w / 2); g.lineTo(a[0] + uy * w / 2, a[1] - ux * w / 2); g.closePath();
     }
-    g.lineJoin = 'round'; path(); g.lineWidth = 7; g.strokeStyle = '#fff'; g.stroke(); g.fillStyle = color || RED; g.fill();
+    g.lineJoin = 'round'; path(); g.lineWidth = 5; g.strokeStyle = '#fff'; g.stroke(); g.fillStyle = color || RED; g.fill();
   }
-  /* Рисует модель в прямоугольнике: старые детали на месте, новые — на подлёте, со стрелками */
+
+  /* Какие новые детали видно на своих местах: доля видимых точек каждой */
+  function seen(done, news, parts, L) {
+    var hot = news.map(function (it, i) { var o = {}; for (var k in it) o[k] = it[k]; o.hot = i + 1; return o; });
+    function count(items) {
+      var c = LD.snapshot(items, parts, { width: 420, height: 420, lat: L.lat, lon: L.lon, mask: true, pad: 0.02, fitItems: done.concat(news) }), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data, n = {};
+      for (var i = 0; i < d.length; i += 4) if (d[i + 3] > 200) n[d[i]] = (n[d[i]] || 0) + 1;
+      return n;
+    }
+    var a = count(done.concat(hot)), b = count(hot), out = {};
+    hot.forEach(function (h) { out[h.key] = (a[h.hot] || 0) / Math.max(b[h.hot] || 0, 12); });
+    return out;
+  }
+  /* Рисует модель в прямоугольнике. Возвращает, где на странице оказались новые детали */
   function scene(g, R, st, done, parts, L, cap, ghost) {
-    var news = st.attach ? (st.subParts || []).concat(st.parts) : st.parts, by = {}, out = [], arrows = [];
+    var news = st.attach ? (st.subParts || []).concat(st.parts) : st.parts, by = {}, out = [], arrows = [], moved = {}, first = !done.length;
     news.forEach(function (it) { if (it.key) by[it.key] = it; });
-    var moved = {};
-    (st.moves || []).forEach(function (m) {
-      var its = m.ids.map(function (id) { return by[id]; }).filter(Boolean); if (!its.length) return;
-      its.forEach(function (it) { moved[it.key] = 1; out.push(shifted(it, m.d, m.dist)); });
-      arrows.push({ to: ends(its, parts, m.d), d: m.d, dist: m.dist });
-    });
+    if (!first && !st.attach && (st.moves || []).length) {
+      var vis = seen(done, news, parts, L), ok = {};
+      news.forEach(function (it) { if (vis[it.key] >= 0.2) ok[it.id + '/' + it.color] = 1; });
+      st.moves.forEach(function (m) {
+        var its = m.ids.map(function (id) { return by[id]; }).filter(Boolean);
+        /* деталь видно на месте, или видно её пару с другой стороны — стрелка не нужна */
+        if (!its.length || its.some(function (it) { return ok[it.id + '/' + it.color]; })) return;
+        its.forEach(function (it) { moved[it.key] = 1; out.push(shifted(it, m.d, m.dist)); });
+        arrows.push({ to: ends(its, parts, m.d), d: m.d, dist: m.dist });
+      });
+    }
     news.forEach(function (it) { if (!it.key || !moved[it.key]) out.push(it); });
     var old = ghost ? done.map(function (it) { var o = {}; for (var k in it) o[k] = it[k]; o.ghost = true; return o; }) : done;
-    var im = LD.snapshot(old.concat(out), parts, { width: Math.round(R.w * 1.5), height: Math.round(R.h * 1.5), lat: L.lat, lon: L.lon, pad: 0.03, maxScale: cap * 1.5, ground: !!st.ground });
+    var K = 1.6, o = { width: Math.round(R.w * K), height: Math.round(R.h * K), lat: L.lat, lon: L.lon, pad: 0.03, maxScale: cap * K, book: true };
+    var im = LD.snapshot(old.concat(out), parts, o), hb = null;
     g.drawImage(im, R.x, R.y, R.w, R.h);
-    var P = function (p) { var q = im.project(p); return [R.x + q[0] / 1.5, R.y + q[1] / 1.5]; };
-    var w = Math.max(8, Math.min(13, im.scale / 1.5 * 6));
+    if (!first) {
+      o.mask = true;
+      var mk = LD.snapshot(old.concat(out.map(function (it) { var q = {}; for (var k in it) q[k] = it[k]; q.hot = 1; return q; })), parts, o);
+      hb = contour(g, mk, R, K);
+    }
+    var P = function (p) { var q = im.project(p); return [R.x + q[0] / K, R.y + q[1] / K]; };
     arrows.forEach(function (a) {
-      var A = [a.to[0] + a.d[0] * a.dist * 0.94, a.to[1] + a.d[1] * a.dist * 0.94, a.to[2] + a.d[2] * a.dist * 0.94], B = [a.to[0] + a.d[0] * a.dist * 0.1, a.to[1] + a.d[1] * a.dist * 0.1, a.to[2] + a.d[2] * a.dist * 0.1];
-      arrow(g, P(A), P(B), w);
+      var A = [0, 1, 2].map(function (i) { return a.to[i] + a.d[i] * a.dist * 0.94; }), B = [0, 1, 2].map(function (i) { return a.to[i] + a.d[i] * a.dist * 0.1; });
+      arrow(g, P(A), P(B), 6);
     });
-    return { im: im, P: P };
+    return { im: im, P: P, hot: hb };
   }
-  /* Круглая картинка с увеличением: сцепление шестерёнок или разъём */
-  function lens(g, x, y, r, items, parts, L, at, rad, label) {
-    var im = LD.snapshot(items, parts, { width: r * 3, height: r * 3, lat: L.lat, lon: L.lon, center: at, radius: rad, pad: 0 });
-    g.save(); g.beginPath(); g.arc(x, y, r, 0, 7); g.fillStyle = '#fff'; g.fill(); g.clip(); g.drawImage(im, x - r, y - r, 2 * r, 2 * r); g.restore();
-    g.beginPath(); g.arc(x, y, r, 0, 7); g.lineWidth = 7; g.strokeStyle = '#ffc629'; g.stroke();
-    if (label) { font(g, 24, 900); var w = g.measureText(label).width + 36; rr(g, x - w / 2, y + r - 22, w, 44, 22); g.fillStyle = '#ffc629'; g.fill(); g.fillStyle = INK; g.textAlign = 'center'; g.fillText(label, x, y + r + 9); g.textAlign = 'left'; }
-    return function (p) { var q = im.project(p); return [x - r + q[0] / 1.5, y - r + q[1] / 1.5]; };
+  /* Красная линия вокруг новых деталей */
+  function contour(g, mk, R, K) {
+    var w = mk.width, h = mk.height, x = mk.getContext('2d'), d = x.getImageData(0, 0, w, h), a = d.data, b = [1e9, 1e9, -1e9, -1e9];
+    for (var i = 0; i < a.length; i += 4) if (a[i + 3] > 100) {
+      a[i] = 227; a[i + 1] = 38; a[i + 2] = 46; a[i + 3] = 255;
+      var px = (i / 4) % w, py = (i / 4 - px) / w; if (px < b[0]) b[0] = px; if (px > b[2]) b[2] = px; if (py < b[1]) b[1] = py; if (py > b[3]) b[3] = py;
+    }
+    if (b[0] > b[2]) return null;
+    x.putImageData(d, 0, 0);
+    var c = document.createElement('canvas'), r = 4.6; c.width = w; c.height = h; var q = c.getContext('2d');
+    for (var t = 0; t < 16; t++) q.drawImage(mk, Math.cos(t * Math.PI / 8) * r, Math.sin(t * Math.PI / 8) * r);
+    q.globalCompositeOperation = 'destination-out'; q.drawImage(mk, 0, 0);
+    g.drawImage(c, R.x, R.y, R.w, R.h);
+    return [R.x + b[0] / K, R.y + b[1] / K, R.x + b[2] / K, R.y + b[3] / K];
   }
   function turnIcon(g, x, y) {   /* «поверни модель» */
-    g.save(); g.translate(x, y); g.strokeStyle = BLUE; g.fillStyle = BLUE; g.lineWidth = 8; g.lineCap = 'round';
+    frame(g, x, y, 76, 76, '#fff', 10);
+    g.save(); g.translate(x + 38, y + 38); g.strokeStyle = BLUE; g.fillStyle = BLUE; g.lineWidth = 7; g.lineCap = 'butt';
     [0, Math.PI].forEach(function (a) {
-      g.save(); g.rotate(a); g.beginPath(); g.arc(0, 0, 30, -2.7, -0.55); g.stroke();
-      g.beginPath(); g.moveTo(38, 2); g.lineTo(14, -10); g.lineTo(37, -26); g.closePath(); g.fill(); g.restore();
+      g.save(); g.rotate(a); g.beginPath(); g.arc(0, 0, 21, -2.75, -0.6); g.stroke();
+      g.beginPath(); g.moveTo(29, 1); g.lineTo(8, -8); g.lineTo(27, -21); g.closePath(); g.fill(); g.restore();
     });
     g.restore();
   }
-  function caption(g, text, x, bottom, maxW, size) {   /* подсказка; возвращает высоту */
-    if (!text) return 0;
-    size = size || 32; font(g, size, 800);
-    var l = lines(g, text, maxW - 56), lh = size * 1.28, h = l.length * lh + 34, w = Math.max.apply(null, l.map(function (t) { return g.measureText(t).width; })) + 56;
-    rr(g, x, bottom - h, w, h, 20); g.fillStyle = '#fff1c4'; g.fill(); g.fillStyle = INK;
-    l.forEach(function (t, i) { g.fillText(t, x + 28, bottom - h + 17 + lh * (i + 0.76)); });
-    return h;
+  function tipBox(g, text, x, bottom, maxW) {   /* редкая подсказка: на что обратить внимание */
+    if (!text) return;
+    font(g, 26, 700); var l = lines(g, text, maxW - 48), h = l.length * 34 + 30, w = Math.max.apply(null, l.map(function (t) { return g.measureText(t).width; })) + 48;
+    frame(g, x, bottom - h, w, h, CREAM); g.fillStyle = LINE; l.forEach(function (t, i) { g.fillText(t, x + 24, bottom - h + 41 + i * 34); });
   }
-  function hubView(hub) {   /* смотрим на разъёмы хаба */
-    var m = hub.m, d = [m[5], m[8], m[11]];
-    return { lat: 26, lon: Math.atan2(-d[0], -d[2]) * 180 / Math.PI + 28 };
+  /* Оси этого шага в натуральную величину: лист A4 печатается 150 точек на дюйм, 1 LDU = 0,4 мм */
+  function rulers(g, right, bottom, items, parts) {
+    var was = {}, K = 0.4 / 25.4 * 150;
+    items.forEach(function (it) {
+      var n = AXLE[it.id]; if (!n || was[it.id]) return; was[it.id] = 1;
+      var len = n * 20 * K, w = len + 118, y = bottom - 46;
+      frame(g, right - w, y, w, 46, '#fff', 10);
+      var im = LD.snapshot([{ id: it.id, color: it.color, m: [0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1] }], parts, { width: Math.round(len * 2) + 40, height: 90, lat: 0, lon: 0, maxScale: K * 2, pad: 0, book: true });
+      g.drawImage(im, right - w + 4, y + 0.5, len + 20, 45);
+      badge(g, right - 78, y + 23, n); font(g, 22, 800); g.fillStyle = LINE; g.fillText('1:1', right - 56, y + 31);
+      bottom -= 58;
+    });
+  }
+  /* Готовый узел в кремовой рамке и линия, куда его поставить */
+  function subThumb(g, x, y, items, parts, L, maxW, maxH, left, times) {
+    var c = crop(items, parts, 0.9, L), n = times > 1 ? 54 : 0, s = Math.min(0.5, (maxW - 28 - n) / c.width, (maxH - 28) / c.height), w = c.width * s + 28 + n, h = c.height * s + 28;
+    if (!left) x -= w;
+    frame(g, x, y, w, h, CREAM); g.drawImage(c, x + 14, y + 14, c.width * s, h - 28);
+    if (n) { font(g, 32, 800); g.fillStyle = LINE; g.fillText(times + '×', x + w - 58, y + h - 20); }
+    return { x: x, y: y, w: w, h: h };
+  }
+  function pointer(g, box, hot) {
+    if (!hot) return;
+    var x = box.x + box.w / 2, y = box.y + box.h, ty = (hot[1] + hot[3]) / 2, pts;
+    if (hot[2] + 40 < x && ty > y + 20) pts = [[x, y], [x, ty], [hot[2] + 10, ty]];
+    else if (hot[1] - 30 > y) pts = [[x, y], [x, y + 24], [(hot[0] + hot[2]) / 2, y + 24], [(hot[0] + hot[2]) / 2, hot[1] - 8]];
+    else pts = [[box.x, box.y + box.h / 2], [Math.min(hot[2], box.x - 60), box.y + box.h / 2], [Math.min(hot[2], box.x - 60), hot[1] + 30]];
+    g.beginPath(); pts.forEach(function (p, i) { if (i) g.lineTo(p[0], p[1]); else g.moveTo(p[0], p[1]); }); g.lineWidth = 3; g.strokeStyle = LINE; g.lineJoin = 'miter'; g.stroke();
+    var a = pts[pts.length - 2], b = pts[pts.length - 1], q = Math.atan2(b[1] - a[1], b[0] - a[0]);
+    g.save(); g.translate(b[0], b[1]); g.rotate(q); g.beginPath(); g.moveTo(3, 0); g.lineTo(-16, -8); g.lineTo(-16, 8); g.closePath(); g.fillStyle = LINE; g.fill(); g.restore();
   }
 
-  function stepPage(n, step, done, parts, look, cap, ghost, turned) {
-    var p = page(), g = p.g, L = step.look || look;
-    var box = callout(g, 60, 56, 560, 620, step.parts, parts, L, step.attach ? step.subParts : null);
-    var ny = 56 + box.h + (box.h ? 150 : 110);
-    font(g, 150, 900); g.fillStyle = INK; g.fillText(String(n), 60, ny);
-    if (turned) turnIcon(g, 106, ny + 72);
-    var ch = caption(g, step.text, 60, PH - 84, PW - 120), bottom = PH - 100 - ch, left = box.w ? Math.min(60 + box.w + 20, 640) : 330;
-    if (box.w > 380 && box.h < 300) left = 330;   /* широкая низкая рамка: модель помещается под ней */
-    var R = { x: left, y: left === 330 && box.h ? 40 + box.h * 0.55 : 34, w: PW - left - 40, h: 0 }; R.h = bottom - R.y;
-    var hub = done.filter(function (it) { return it.id === '19071c01'; })[0];
-    if (step.cable && hub) {
-      var plug = step.parts.filter(function (it) { return it.id === 'u9219'; })[0], all = done.concat(step.parts), HL = hubView(hub);
-      scene(g, R, { parts: step.parts }, done, parts, HL, cap, ghost);
-      var at = plug.m.slice(0, 3), near = done.filter(function (it) { return it.id === '19071c01'; }).concat([plug]);
-      var out = [hub.m[5], hub.m[8], hub.m[11]], P = lens(g, 210, bottom - 190, 165, near.concat(step.parts.filter(function (it) { return it.id === 'cable'; }).map(function (it) { return it; })), parts, { lat: 30, lon: HL.lon + 10 }, at, 52, 'до щелчка');
-      arrow(g, P([at[0] + out[0] * 62, at[1] - 26, at[2] + out[2] * 62]), P([at[0] + out[0] * 24, at[1] - 14, at[2] + out[2] * 24]), 13);
-      return p;
-    }
-    scene(g, R, step, done, parts, L, cap, ghost);
-    if (step.mesh && step.mesh.length) {
-      var ids = {}; step.mesh.forEach(function (m) { m.ids.forEach(function (i) { ids[i] = 1; }); });
-      var gears = done.concat(step.parts).filter(function (it) { return ids[it.key]; });
-      lens(g, 200, bottom - 170, 150, gears, parts, L, step.mesh[0].at, 44, 'зубья в зубья');
-    }
+  /* Один шаг в колонке x … x + w */
+  function drawStep(g, e, x, top, w, bottom, parts, look, cap, ghost, small) {
+    var st = e.step, L = st.look || look, fs = small ? 76 : 104, m = 44;
+    font(g, fs, 900); g.fillStyle = LINE; g.fillText(String(e.n), x + m, top + fs * 0.8);
+    var nx = x + m + g.measureText(String(e.n)).width + 24, th = null, right = x + w - m;
+    if (st.attach) th = subThumb(g, right, top, st.one || st.subParts || [], parts, L, Math.min(330, w * 0.4), 230, false, st.times);
+    var box = callout(g, nx, top, (th ? th.x - 20 : right) - nx - (e.turned ? 100 : 0), small ? 230 : 250, st.parts, parts, L), hh = Math.max(box.h, fs * 0.85);
+    if (e.turned) turnIcon(g, nx + (box.w ? box.w + 22 : 0), top);
+    var R = { x: x + 20, y: top + hh + 14, w: w - 40 }, axles = st.parts.filter(function (it) { return AXLE[it.id]; }), foot = 0;
+    if (st.tip) foot = 80; else if (axles.length) foot = Math.min(50 * Object.keys(axles.reduce(function (o, it) { o[it.id] = 1; return o; }, {})).length, 60);
+    R.h = bottom - R.y - foot;
+    var s = scene(g, R, st, e.done, parts, L, cap, ghost);
+    if (th) pointer(g, th, s.hot);
+    if (e.done.length && !s.hot) (BOOK.blind = BOOK.blind || []).push(e.n + (small ? 'у' : ''));   /* новой детали не видно — шагу нужен другой взгляд look */
+    if (axles.length) rulers(g, right, bottom, axles, parts);
+    tipBox(g, st.tip, x + m, bottom, w - m * 2 - (axles.length ? 300 : 0));
+  }
+  function divider(g, x, y0, y1) { g.beginPath(); g.moveTo(x, y0); g.lineTo(x, y1); g.lineWidth = 3; g.strokeStyle = '#9aa7b5'; g.stroke(); }
+  function stepPage(list, parts, look, cap, ghost) {
+    var p = page(), g = p.g, w = PW / list.length;
+    list.forEach(function (e, i) { if (i) divider(g, i * w, 50, PH - 80); drawStep(g, e, i * w, 48, w, PH - 72, parts, look, cap, ghost); });
     return p;
   }
 
-  /* Узел: синяя рамка, по два шага на странице */
-  function subPage(n, name, list, parts, look, cap, whole) {
-    var p = page(['#e3edf9', '#eff5fc']), g = p.g;
-    rr(g, 40, 40, PW - 80, PH - 130, 34); g.fillStyle = '#fff'; g.fill(); g.lineWidth = 8; g.strokeStyle = SUBC; g.stroke();
-    font(g, 92, 900); g.fillStyle = INK; g.fillText(String(n), 76, 142);
-    var nw = g.measureText(String(n)).width;
-    font(g, 34, 900); g.fillStyle = SUBC; g.fillText('Собираем отдельно: ' + name, 100 + nw, 104);
-    font(g, 24, 800); g.fillStyle = INK2; g.fillText('Потом поставим на модель целиком.', 100 + nw, 140);
-    var th = crop(whole, parts, 0.8, look), tw = th.width / 2, hh = th.height / 2, sc = Math.min(1, 118 / hh, 300 / tw);
-    g.globalAlpha = 0.9; g.drawImage(th, PW - 80 - tw * sc, 54, tw * sc, hh * sc); g.globalAlpha = 1;
-    /* длинному узлу (стрела крана, лодка) просторнее в две строки, остальным — в две колонки */
-    var wide = th.width / th.height > 1.75 && list.length > 1, W0 = wide ? PW - 80 : (PW - 80) / list.length, H0 = wide ? (PH - 130 - 126) / 2 : PH - 130 - 126;
-    list.forEach(function (e, i) {
-      var x = 40 + (wide ? 0 : i * W0), top = 166 + (wide ? i * H0 : 0), bot = top + H0, L = e.step.look || look;
-      if (i) { g.beginPath(); if (wide) { g.moveTo(80, top - 2); g.lineTo(PW - 80, top - 2); } else { g.moveTo(x, 200); g.lineTo(x, PH - 130); } g.lineWidth = 3; g.strokeStyle = '#c9dcf3'; g.stroke(); }
-      var box = callout(g, x + 36, top + 14, wide ? 420 : W0 - 170, wide ? 250 : 330, e.step.parts, parts, L);
-      g.beginPath(); g.arc(x + W0 - 76, top + 60, 42, 0, 7); g.fillStyle = SUBC; g.fill();
-      font(g, 50, 900); g.fillStyle = '#fff'; g.textAlign = 'center'; g.fillText(String(e.n), x + W0 - 76, top + 78); g.textAlign = 'left';
-      if (e.turned) turnIcon(g, x + W0 - 76, top + 160);
-      var ch = caption(g, e.step.text, x + 36, bot - 20, wide ? W0 * 0.6 : W0 - 72, 28), mesh = e.step.mesh && e.step.mesh.length;
-      var R = wide ? { x: x + 36 + Math.max(box.w, mesh ? 230 : 0) + 20, y: top + 8, h: H0 - 28 - ch } : { x: x + 24, y: top + 24 + box.h, w: W0 - 48, h: bot - 34 - ch - top - 24 - box.h };
-      if (wide) R.w = x + W0 - 130 - R.x;
-      scene(g, R, e.step, e.done, parts, L, cap);
-      if (mesh) {
-        var ids = {}; e.step.mesh.forEach(function (m) { m.ids.forEach(function (q) { ids[q] = 1; }); });
-        var r = wide ? Math.min(105, (H0 - box.h - ch - 90) / 2) : 105;
-        lens(g, x + 40 + Math.max(r, 96), bot - 48 - ch - r, r, e.done.concat(e.step.parts).filter(function (it) { return ids[it.key]; }), parts, L, e.step.mesh[0].at, 44, 'зубья в зубья');
-      }
-    });
+  /* Узел: собираем отдельно, в рамке; номер страницы — номер шага, на котором узел встанет на модель */
+  function subPage(n, list, parts, look, cap, whole, times) {
+    var p = page(), g = p.g, W0 = (PW - 80) / list.length, top = 226;
+    font(g, 104, 900); g.fillStyle = LINE; g.fillText(String(n), 56, 48 + 84);
+    subThumb(g, 80 + g.measureText(String(n)).width, 36, whole, parts, look, 380, 152, true, times);
+    rr(g, 40, 204, PW - 80, PH - 204 - 66, 20); g.lineWidth = 4; g.strokeStyle = '#5f9ed6'; g.stroke();
+    list.forEach(function (e, i) { var x = 40 + i * W0; if (i) divider(g, x, 236, PH - 98); drawStep(g, e, x, top + 8, W0, PH - 84, parts, look, cap, false, true); });
     return p;
   }
 
@@ -330,7 +355,7 @@ var BOOK = (function () {
     var longest = Math.max.apply(null, model.title.split(/\s+/).map(function (w) { return g.measureText(w).width; })); if (longest > 640 && !flat) size = size * 640 / longest;
     if (flat) size = Math.min(104, 104 * 1560 / g.measureText(model.title).width);
     font(g, size, 900); g.fillStyle = INK; var ln = wrap(g, model.title, 76, 150 + size, flat ? 1600 : 660, size * 1.04, 3), y = 150 + size * (1 + ln * 1.04);
-    var chips = [all.filter(function (i) { return i.id !== 'cable' && i.id !== 'u9219'; }).length, nSteps];
+    var chips = [all.length, nSteps];
     chips = [chips[0] + ' ' + plural(chips[0], 'деталь', 'детали', 'деталей'), nSteps + ' ' + plural(nSteps, 'шаг', 'шага', 'шагов')];
     chips.forEach(function (t, i) {
       font(g, 32, 900); var w = g.measureText(t).width + 48;
@@ -344,36 +369,39 @@ var BOOK = (function () {
   function plural(n, a, b, c) { var m = n % 10, h = n % 100; return m === 1 && h !== 11 ? a : (m >= 2 && m <= 4 && (h < 12 || h > 14) ? b : c); }
 
   function bomPages(all, parts, model) {
-    var groups = group(all), out = [], L = { lat: 30, lon: 45 }, k = 1.0;
-    var cells = groups.map(function (e) {
+    var groups = group(all), L = { lat: 30, lon: 45 }, list = groups.map(function (e) {
       var it = { id: e.id, color: e.color, m: [0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1] };
       if (e.it.path) { it = {}; for (var q in e.it) it[q] = e.it[q]; }
       if (/^(3737|44294|3706|4282|60479|3703|3895|4162)$/.test(e.id)) it.m = [0, 0, 0, 0, 0, -1, 0, 1, 0, 1, 0, 0];
-      var c = thumb(it, parts, k, L), s = Math.min(1, 300 / (c.width / 2), 190 / (c.height / 2));
-      return { e: e, c: c, dw: c.width / 2 * s, dh: c.height / 2 * s };
+      return { e: e, c: thumb(it, parts, 1, L) };
     });
-    cells.sort(function (a, b) { return b.dh - a.dh; });
-    var p, g, x, y, rowH;
-    function start(first) {
-      p = page(); g = p.g; out.push(p);
-      rr(g, 40, 40, PW - 80, PH - 130, 34); g.fillStyle = BOX; g.fill(); g.lineWidth = 3; g.strokeStyle = BOXL; g.stroke();
-      font(g, 52, 900); g.fillStyle = INK; g.fillText(first ? 'Приготовь детали' : 'Детали, продолжение', 84, 118);
-      if (first && (model.kind || model.ai)) { font(g, 26, 700); g.fillStyle = INK2; g.fillText('Все они есть в наборе LEGO WeDo 2.0 (45300).', 600, 114); }
-      x = 84; y = 156; rowH = 0;
+    var m = document.createElement('canvas').getContext('2d');
+    function layout(k) {   /* раскладка при масштабе k: страница, место и размер каждой детали */
+      var out = [], pg = 0, x = 84, y = 156, rowH = 0;
+      list.map(function (t) { var s = Math.min(k, 300 / (t.c.width / 2), 190 / (t.c.height / 2)); return { e: t.e, c: t.c, dw: t.c.width / 2 * s, dh: t.c.height / 2 * s }; })
+        .sort(function (a, b) { return b.dh - a.dh; }).forEach(function (c) {
+          var w = Math.max(c.dw, 160), h; font(m, 19, 800); c.nl = lines(m, MODELS.name(c.e.id, parts[c.e.id]), w).slice(0, 2); h = c.dh + 46 + c.nl.length * 23;
+          if (x + w > PW - 70) { x = 84; y += rowH + 20; rowH = 0; }
+          if (y + h > PH - 92) { pg++; x = 84; y = 156; rowH = 0; }
+          rowH = Math.max(rowH, h); c.pg = pg; c.x = x; c.y = y; c.w = w; out.push(c); x += w + 30;
+        });
+      return { cells: out, n: pg + 1 };
     }
-    start(true);
-    cells.forEach(function (c) {
-      var name = MODELS.name(c.e.id, parts[c.e.id]), w = Math.max(c.dw, 168), h;
-      font(g, 19, 800); var nl = lines(g, name, w).slice(0, 2); h = c.dh + 46 + nl.length * 23;
-      if (x + w > PW - 84) { x = 84; y += rowH + 24; rowH = 0; }
-      if (y + h > PH - 104) start(false);
-      rowH = Math.max(rowH, h);
-      g.drawImage(c.c, x + (w - c.dw) / 2, y, c.dw, c.dh);
-      font(g, 32, 900); g.fillStyle = INK; g.fillText(c.e.n + '×', x, y + c.dh + 34);
-      if (AXLE[c.e.id]) { font(g, 24, 900); g.fillText('ось ' + AXLE[c.e.id], x + 62, y + c.dh + 33); }
-      font(g, 19, 800); g.fillStyle = INK2; nl.forEach(function (t, i) { g.fillText(t, x, y + c.dh + 60 + i * 23); });
-      x += w + 34;
-    });
+    var lay = layout(1.1), k; for (k = 1; lay.n > 1 && k > 0.62; k -= 0.06) { var t = layout(k); if (t.n < lay.n) lay = t; }
+    var out = [];
+    for (var i = 0; i < lay.n; i++) {
+      var p = page(), g = p.g; out.push(p);
+      frame(g, 40, 40, PW - 80, PH - 116, BOX, 20);
+      font(g, 52, 900); g.fillStyle = INK; g.fillText(i ? 'Детали, продолжение' : 'Приготовь детали', 84, 118);
+      if (!i && (model.kind || model.ai)) { font(g, 26, 700); g.fillStyle = INK2; g.fillText('Все они есть в наборе LEGO WeDo 2.0 (45300).', 600, 114); }
+      lay.cells.forEach(function (c) {
+        if (c.pg !== i) return;
+        g.drawImage(c.c, c.x + (c.w - c.dw) / 2, c.y, c.dw, c.dh);
+        font(g, 32, 900); g.fillStyle = INK; g.fillText(c.e.n + '×', c.x, c.y + c.dh + 34);
+        if (AXLE[c.e.id]) badge(g, c.x + 78, c.y + c.dh + 23, AXLE[c.e.id]);
+        font(g, 19, 800); g.fillStyle = INK2; c.nl.forEach(function (t, j) { g.fillText(t, c.x, c.y + c.dh + 60 + j * 23); });
+      });
+    }
     return out;
   }
 
@@ -382,7 +410,7 @@ var BOOK = (function () {
     var mv = model.moving || {}, keys = Object.keys(mv);
     if (!keys.length) return null;
     var p = page(['#e9f5ee', '#ffffff']), g = p.g, look = { lat: model.look.lat, lon: model.look.lon };
-    var items = all.filter(function (it) { return it.id !== 'cable' && it.id !== 'u9219'; }).map(function (it) {
+    var items = all.map(function (it) {
       if (mv[it.key] != null || it.id === '21980' || it.path) return it;
       var o = {}; for (var k in it) o[k] = it[k]; o.alpha = 0.26; return o;
     });
@@ -402,8 +430,11 @@ var BOOK = (function () {
       arrow(g, pts[20], pts[26], 13);
     });
     font(g, 66, 900); g.fillStyle = '#1f7a45'; var y = 130 + 70 * (wrap(g, 'Как это работает', 70, 130, 480, 70) - 1);
-    font(g, 30, 800); g.fillStyle = INK; y += 64; y += 40 * wrap(g, model.how, 70, y, 470, 40, 9);
-    ratioText(model).forEach(function (t) {
+    /* размер букв — такой, чтобы текст поместился целиком */
+    var tips = ratioText(model), fs = 30, room = 760 - tips.length * 210;
+    while (fs > 20) { font(g, fs, 800); if (lines(g, model.how, 470).length * fs * 1.33 <= room) break; fs--; }
+    g.fillStyle = INK; y += 64; y += fs * 1.33 * wrap(g, model.how, 70, y, 470, fs * 1.33);
+    tips.forEach(function (t) {
       font(g, 26, 800); var l = lines(g, t, 420), h = l.length * 34 + 34; y += 14;
       rr(g, 70, y - 10, 470, h, 20); g.fillStyle = '#d9efe2'; g.fill(); g.fillStyle = INK; l.forEach(function (s, i) { g.fillText(s, 95, y + 26 + i * 34); }); y += h + 4;
     });
@@ -457,6 +488,7 @@ var BOOK = (function () {
     fitDraw(g, img, 800, 60, 940, model.blocks ? 760 : 1050);
     font(g, 112, 900); g.fillStyle = '#1f9d55'; g.fillText('Готово!', 76, 190);
     font(g, 32, 800); g.fillStyle = INK; var y = 262; y += 42 * wrap(g, model.program || model.finish || '', 80, y, 700, 42, 11);
+    if (model.blocks && !model.wired) { var sens = all.some(function (it) { return it.id === '20844' || it.id === '20841'; }); g.fillStyle = '#1f7a45'; wrap(g, 'Перед запуском подключи к смартхабу ' + (sens ? 'мотор и датчик' : 'мотор') + ': разъём любой.', 80, y + 24, 700, 42, 2); }
     font(g, 19, 700); g.fillStyle = INK2;
     wrap(g, '3D-модели деталей: LDraw Parts Library, лицензия Creative Commons Attribution 2.0, авторы — в parts/CREDITS.txt. LEGO и WeDo — товарные знаки LEGO Group, которая не связана с этим приложением.', 80, PH - 66, PW - 160, 25, 2);
     if (!model.blocks || typeof W === 'undefined') return p;
@@ -465,31 +497,54 @@ var BOOK = (function () {
   }
 
   /* ---------- Вся книжка ----------
-     src → модель → страницы. opts: { onPage(page, n), onProgress(i, total), stale() } */
+     src → модель → страницы. opts: { onPage(page, n), onProgress(i, total), stale(), only(i) — рисовать не все страницы } */
   function tick() { return new Promise(function (r) { setTimeout(r, 0); }); }
   function idsOf(m) { return [].concat.apply([], m.steps.map(function (s) { return s.parts.map(function (p) { return p.path ? null : p.id; }).filter(Boolean); })); }
+  function extent(items, L) {   /* ширина и высота на экране в LDU */
+    var R = LD.view(L.lat, L.lon), b = [1e9, 1e9, -1e9, -1e9];
+    items.forEach(function (it) {
+      var q = KIT.G[it.id] && KIT.G[it.id].b, pts = [];
+      if (it.path) pts = it.path; else if (q) [q[0], q[3]].forEach(function (x) { [q[1], q[4]].forEach(function (y) { [q[2], q[5]].forEach(function (z) { pts.push(LD.tp(it.m, x, y, z)); }); }); }); else pts = [it.m.slice(0, 3)];
+      pts.forEach(function (p) { for (var i = 0; i < 2; i++) { var v = R[i][0] * p[0] + R[i][1] * p[1] + R[i][2] * p[2]; if (v < b[i]) b[i] = v; if (v > b[i + 2]) b[i + 2] = v; } });
+    });
+    return [b[2] - b[0], b[3] - b[1]];
+  }
+  /* Сколько шагов подряд поместится рядом на странице, чтобы модель не стала мельче */
+  function pages(list, cap, W0, H0, max, look) {
+    var out = [], i = 0;
+    function fits(e, w) { var L = e.step.look || look, x = extent(e.done.concat(e.step.subParts || [], e.step.parts), L); return x[0] * cap <= w - 70 && x[1] * cap <= H0; }
+    while (i < list.length) {
+      var n = Math.min(max, list.length - i);
+      while (n > 1 && !list.slice(i, i + n).every(function (e) { return fits(e, W0 / n); })) n--;
+      out.push(list.slice(i, i + n)); i += n;
+    }
+    return out;
+  }
   function plan(model, all, parts, set) {   /* список страниц: функции, каждая рисует одну */
-    var look = model.look, jobs = [], total = model.steps.length;
-    var fin = LD.snapshot(all, parts, { width: 1300, height: 1040, lat: look.lat, lon: look.lon, pad: 0.04 }), cap = fin.scale * 1.55;
+    var look = model.look, jobs = [], total = model.steps.length, S = model.steps;
+    var e = extent(all, look), cap = Math.min((PW - 60) / e[0], 860 / e[1]) * 1.02;
     jobs.push(function () { return coverPage(model, all, parts, total, set.author); });
     jobs.push(function () { return bomPages(all, parts, model); });
-    var done = [], n = 0, i = 0, S = model.steps, turned = false;
+    var done = [], n = 0, i = 0, home = look.lat + '/' + look.lon, turned = home, main = [];
+    function eye(s) { return s.look ? s.look.lat + '/' + s.look.lon : home; }
+    function flush() { pages(main, cap, PW, 860, 3, look).forEach(function (l) { jobs.push(function () { return stepPage(l, parts, look, cap, set.ghost); }); }); main = []; }
     while (i < S.length) {
       var s = S[i];
       if (typeof s.sub === 'string') {
-        var name = s.sub, list = [], sd = [], k = 0, was = false;
-        while (i < S.length && S[i].sub === name) { list.push({ step: S[i], done: sd, n: ++k, turned: !!S[i].look !== was }); was = !!S[i].look; sd = sd.concat(S[i].parts); i++; }
-        (function (list, whole, num, name) {
-          var c = LD.snapshot(whole, parts, { width: 800, height: 700, lat: look.lat, lon: look.lon, pad: 0.04 }).scale * 1.5;
-          for (var q = 0; q < list.length; q += 2) (function (pair) { jobs.push(function () { return subPage(num, name, pair, parts, look, c, whole); }); })(list.length - q === 3 && list.length > 3 ? list.slice(q, q + 2) : list.slice(q, q + 2));
-        })(list, sd, n + 1, name);
+        flush();
+        var name = s.sub, list = [], sd = [], k = 0, was = home;
+        while (i < S.length && S[i].sub === name) { list.push({ step: S[i], done: sd, n: ++k, turned: eye(S[i]) !== was }); was = eye(S[i]); sd = sd.concat(S[i].parts); i++; }
+        (function (list, whole, num, times) {
+          var x = extent(whole, look), c = Math.min(cap * 1.25, (PW / 2 - 90) / x[0], 700 / x[1]);
+          pages(list, c, PW - 80, 700, 3, look).forEach(function (l) { jobs.push(function () { return subPage(num, l, parts, look, c, whole, times); }); });
+        })(list, sd, n + 1, list[0].step.times);
         continue;
       }
-      n++;
-      (function (s, num, before, t) { jobs.push(function () { return stepPage(num, s, before, parts, look, cap, set.ghost, t); }); })(s, n, done, !!(s.look || s.cable) !== turned);
-      turned = !!(s.look || s.cable);
+      main.push({ step: s, n: ++n, done: done, turned: eye(s) !== turned });
+      turned = eye(s);
       done = done.concat(s.attach ? s.subParts || [] : [], s.parts); i++;
     }
+    flush();
     if (model.how && model.moving && Object.keys(model.moving).length) jobs.push(function () { return mechPage(model, all, parts); });
     jobs.push(function () { return finishPage(model, all, parts); });
     return { jobs: jobs, steps: total };
@@ -516,17 +571,18 @@ var BOOK = (function () {
       parts = P;
       model = pre || modelFrom(src, parts);
       model.steps.forEach(function (s) {
-        s.parts = s.parts.filter(function (it) { if (!it.path && !parts[it.id]) { missing[it.id] = 1; return false; } return true; });
+        s.parts = s.parts.filter(function (it) { if (it.id === 'cable' || it.id === 'u9219') return false; if (!it.path && !parts[it.id]) { missing[it.id] = 1; return false; } return true; });
       });
       model.steps = model.steps.filter(function (s) { return s.parts.length || s.attach; });
       if (!model.steps.length) throw new Error('В модели нет деталей, которые удалось загрузить');
-      all = [].concat.apply([], model.steps.map(function (s) { return s.parts; }));
-      var pl = plan(model, all, parts, set), jobs = pl.jobs, pages = [], i = 0, count = all.filter(function (it) { return it.id !== 'cable' && it.id !== 'u9219'; }).length;
+      all = [].concat.apply(model.twins || [], model.steps.map(function (s) { return s.parts; }));
+      var pl = plan(model, all, parts, set), jobs = pl.jobs, pages = [], i = 0, count = all.length;
       function next() {
         if (opts.stale && opts.stale()) return null;
         if (i >= jobs.length) {
           return { pages: pages, model: model, steps: pl.steps, count: count, missing: Object.keys(missing) };
         }
+        if (opts.only && !opts.only(i)) { i++; return next(); }
         if (opts.onProgress) opts.onProgress(i + 1, jobs.length);
         return Promise.resolve(jobs[i++]()).then(function (r) {
           r = (Array.isArray(r) ? r : [r]).filter(Boolean);
@@ -546,7 +602,7 @@ var BOOK = (function () {
     var pre = src.ldr ? null : modelFrom(src);
     return LD.loadAll(pre ? idsOf(pre) : LD.parseModel(src.ldr).items.map(function (i) { return i.id; })).then(function (P) {
       var m = pre || modelFrom(src, P);
-      var all = [].concat.apply([], m.steps.map(function (s) { return s.parts; })).filter(function (it) { return it.path || P[it.id]; });
+      var all = [].concat.apply(m.twins || [], m.steps.map(function (s) { return s.parts; })).filter(function (it) { return it.path || P[it.id]; });
       return LD.snapshot(all, P, { width: w, height: h, lat: m.look.lat, lon: m.look.lon, pad: 0.05, ground: true });
     });
   }

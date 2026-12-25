@@ -119,7 +119,7 @@
   var VS = H + 'layout(location=0) in vec3 p;layout(location=1) in vec3 n;layout(location=2) in vec4 c;' +
     'uniform mat4 W;uniform mat4 V;uniform mat4 Pm;uniform mat4 S;out vec3 vn;out vec4 vc;out vec3 vs;out vec3 vw;' +
     'void main(){vec4 v=V*(W*vec4(p,1.0));gl_Position=Pm*v;vn=mat3(V)*(mat3(W)*n);vc=c;vs=(S*v).xyz*0.5+0.5;vw=v.xyz;}';
-  var FS = H + 'in vec3 vn;in vec4 vc;in vec3 vs;in vec3 vw;uniform vec4 col;uniform vec3 L;uniform highp sampler2DShadow sh;uniform sampler2D ao;uniform vec2 px;uniform float ghost;uniform float useAO;uniform float stx;out vec4 o;' +
+  var FS = H + 'in vec3 vn;in vec4 vc;in vec3 vs;in vec3 vw;uniform vec4 col;uniform vec3 L;uniform highp sampler2DShadow sh;uniform sampler2D ao;uniform vec2 px;uniform float ghost;uniform float useAO;uniform float stx;uniform float book;out vec4 o;' +
     'float shadow(vec3 n){float b=0.0016+0.004*(1.0-max(dot(n,L),0.0));float s=0.0;' +
     'for(int i=-2;i<=2;i++)for(int j=-2;j<=2;j++)s+=texture(sh,vec3(vs.xy+vec2(float(i),float(j))*stx,vs.z-b));return s/25.0;}' +
     'void main(){vec3 n=normalize(vn);if(n.z>0.0)n=-n;vec3 base=mix(col.rgb,vc.rgb,vc.a);base=pow(base,vec3(2.2));' +
@@ -128,6 +128,7 @@
     'float fill=max(dot(n,normalize(vec3(0.75,0.15,-0.6))),0.0)*0.16;' +
     'vec3 h=normalize(L+vec3(0.0,0.0,-1.0));float sp=pow(max(dot(n,h),0.0),48.0)*0.22*s;float fr=pow(1.0-abs(n.z),4.0)*0.07;' +
     'vec3 r=base*(amb*a+fill*a+vec3(0.60,0.585,0.55)*d*s)+vec3(sp+fr*a);' +
+    'if(book>0.5)r=base*(vec3(0.64+0.30*hemi+fill)*mix(1.0,a,0.55)+vec3(0.34)*d*mix(1.0,s,0.5))+vec3(sp*0.35);' +
     'r=pow(clamp(r,0.0,1.0),vec3(1.0/2.2));r=mix(r,vec3(1.0),ghost);o=vec4(r,col.a+(1.0-col.a)*(sp*2.0+fr*3.0));}';
   var VSD = H + 'layout(location=0) in vec3 p;uniform mat4 W;uniform mat4 V;uniform mat4 Pm;void main(){gl_Position=Pm*(V*(W*vec4(p,1.0)));}';
   var FSD = H + 'void main(){}';
@@ -272,6 +273,17 @@
       gl.useProgram(me.depth.p); gl.uniformMatrix4fv(me.depth.u.V, false, V); gl.uniformMatrix4fv(me.depth.u.Pm, false, mat);
       list.forEach(function (d) { gl.uniformMatrix4fv(me.depth.u.W, false, d.w); gl.bindVertexArray(d.g.tv); gl.drawArrays(gl.TRIANGLES, 0, d.g.tn); });
     }
+    if (opts.mask) {   /* только видимые точки новых деталей: номер детали в красном канале, остальное прозрачно */
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, W, Hh); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      var mu = me.lin.u; gl.useProgram(me.lin.p); gl.uniformMatrix4fv(mu.V, false, V); gl.uniformMatrix4fv(mu.Pm, false, Pm);
+      draw.forEach(function (d) {
+        if (!d.it.hot && alpha(d.it)) return;   /* сквозь прозрачные детали видно */
+        if (d.it.hot) gl.uniform4f(mu.col, d.it.hot / 255, 0, 0, 1); else gl.uniform4f(mu.col, 0, 0, 0, 0);
+        gl.uniformMatrix4fv(mu.W, false, d.w); gl.bindVertexArray(d.g.tv); gl.drawArrays(gl.TRIANGLES, 0, d.g.tn);
+      });
+      gl.bindVertexArray(null); drop();
+      return cv;
+    }
     /* 1. карта теней, 2. глубина кадра, 3. затенение в щелях */
     depthPass(this.smF, SM, SM, S, solid);
     var useAO = opts.ao !== false;
@@ -297,7 +309,7 @@
     function tris(list) {
       var u = me.main.u; gl.useProgram(me.main.p);
       gl.uniformMatrix4fv(u.V, false, V); gl.uniformMatrix4fv(u.Pm, false, Pm); gl.uniformMatrix4fv(u.S, false, S); gl.uniform3fv(u.L, L);
-      gl.uniform1i(u.sh, 0); gl.uniform1i(u.ao, 1); gl.uniform2f(u.px, 1 / W, 1 / Hh); gl.uniform1f(u.useAO, useAO ? 1 : 0); gl.uniform1f(u.stx, 1.3 / SM);
+      gl.uniform1i(u.sh, 0); gl.uniform1i(u.ao, 1); gl.uniform2f(u.px, 1 / W, 1 / Hh); gl.uniform1f(u.useAO, useAO ? 1 : 0); gl.uniform1f(u.stx, 1.3 / SM); gl.uniform1f(u.book, opts.book ? 1 : 0);
       list.forEach(function (d) {
         var c = LD.rgb(LD.colorOf(d.it.color)[0]);
         gl.uniform4f(u.col, c[0], c[1], c[2], alpha(d.it) || 1); gl.uniform1f(u.ghost, d.it.ghost ? 0.55 : 0);
@@ -307,12 +319,16 @@
     function lines(list, op) {
       gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
       [[me.lin, 'lv', 'ln'], [me.cnd, 'cv', 'cn']].forEach(function (q) {
-        var u = q[0].u; gl.useProgram(q[0].p); gl.uniformMatrix4fv(u.V, false, V); gl.uniformMatrix4fv(u.Pm, false, Pm);
-        list.forEach(function (d) {
-          if (!d.g[q[1]]) return;
-          var c = LD.rgb(LD.colorOf(d.it.color)[1]);
-          gl.uniform4f(u.col, c[0], c[1], c[2], op * (d.it.ghost ? 0.3 : d.it.alpha ? 0.6 : 1));
-          gl.uniformMatrix4fv(u.W, false, d.w); gl.bindVertexArray(d.g[q[1]]); gl.drawArrays(gl.LINES, 0, d.g[q[2]]);
+        var u = q[0].u; gl.useProgram(q[0].p); gl.uniformMatrix4fv(u.V, false, V);
+        (opts.book ? [[0, 0], [1, 0], [0, 1]] : [[0, 0]]).forEach(function (o) {   /* в книжке контур толще: рисуем со сдвигом на точку */
+          var M = new Float32Array(Pm); M[12] += o[0] * 2 / W; M[13] += o[1] * 2 / Hh; gl.uniformMatrix4fv(u.Pm, false, M);
+          list.forEach(function (d) {
+            if (!d.g[q[1]]) return;
+            var c = LD.rgb(LD.colorOf(d.it.color)[1]);
+            if (opts.book && !alpha(d.it)) { var f = LD.rgb(LD.colorOf(d.it.color)[0]); c = f[0] + f[1] + f[2] < 0.75 ? [0.44, 0.48, 0.53] : [0.07, 0.08, 0.1]; }
+            gl.uniform4f(u.col, c[0], c[1], c[2], op * (d.it.ghost ? 0.3 : d.it.alpha ? 0.6 : 1));
+            gl.uniformMatrix4fv(u.W, false, d.w); gl.bindVertexArray(d.g[q[1]]); gl.drawArrays(gl.LINES, 0, d.g[q[2]]);
+          });
         });
       });
       gl.depthMask(true); gl.disable(gl.BLEND);
@@ -330,7 +346,8 @@
       lines(glass, 0.7);
     }
     gl.bindVertexArray(null);
-    draw.forEach(function (d) { if (d.g.tmp) { d.g.bufs.forEach(function (b) { gl.deleteBuffer(b); }); [d.g.tv, d.g.lv, d.g.cv].forEach(function (v) { if (v) gl.deleteVertexArray(v); }); } });
+    drop();
+    function drop() { draw.forEach(function (d) { if (d.g.tmp) { d.g.bufs.forEach(function (b) { gl.deleteBuffer(b); }); [d.g.tv, d.g.lv, d.g.cv].forEach(function (v) { if (v) gl.deleteVertexArray(v); }); } }); }
     return cv;
   };
   function alpha(it) { return it.alpha || LD.colorOf(it.color)[3] || 0; }
@@ -352,6 +369,7 @@
 
   /* Снимок в отдельный canvas (рендерер один на всё приложение).
      У снимка есть scale (пикселей на единицу LDraw) и project([x,y,z]) → [px, py]. */
+  LD.view = viewRows;
   var shared = null;
   LD.snapshot = function (items, parts, opts) {
     if (!shared) shared = new Renderer();

@@ -9,7 +9,7 @@ var LIB = (function () {
   var NOM = {
     '21980': [-20, 0, -20, 20, 56, 100], '44728': [-20, 0, -10, 20, 8, 10], '57909': [-20, 0, -20, 20, 24, 20], '17114': [-20, 0, -20, 20, 24, 20], '92013': [-20, 0, -20, 20, 24, 20],
     '73587': [-10, 0, -10, 10, 8, 10], '18746': [-10, 0, -60, 10, 8, 60], '4727': [-20, 0, -20, 20, 24, 20], '98262': [-20, 0, -20, 20, 24, 20], '32530': [-20, 0, -10, 20, 8, 10],
-    '19071c01': [-40, 0, -80, 40, 72, 80],     '61485': [-40, 0, -40, 40, 8, 40], '85984': [-20, -16, -10, 20, 0, 10], '60474': [-40, 0, -40, 40, 8, 40]
+    '19071c01': [-40, 0, -80, 40, 72, 80],     '2458': [-20, 0, -10, 20, 24, 10], '61485': [-40, 0, -40, 40, 8, 40], '85984': [-20, -16, -10, 20, 0, 10], '60474': [-40, 0, -40, 40, 8, 40]
   };
   /* куда смотрит главная ось детали: у осей и катушки это локальная X, у шестерёнок, втулок и колёс — Z */
   var DX = { '+x': 'I', '-x': 'Y180', '+z': 'Y90', '-z': 'Y270', '+y': 'Z270', '-y': 'Z90' };
@@ -21,9 +21,15 @@ var LIB = (function () {
     this.n = 0; this.cur = null; this.subName = null; this.y0 = 0;   /* y0 — поднять всё, что ставится дальше, на столько пластин */
   }
   Builder.prototype = {
-    step: function (text, o) { this.cur = { text: text, parts: [] }; if (this.subName) this.cur.sub = this.subName; if (o) for (var k in o) this.cur[k] = o[k]; this.m.steps.push(this.cur); return this; },
+    step: function (text, o) { this.cur = { text: text || '', parts: [] }; if (this.subName) this.cur.sub = this.subName; if (this.twin) this.cur.twin = this.twin; if (o) for (var k in o) this.cur[k] = o[k]; this.m.steps.push(this.cur); return this; },
     /* отдельный узел: собираем в стороне, потом attach */
-    sub: function (name, fn, text, o) { this.subName = name; fn(); this.subName = null; var s = { text: text, attach: name, parts: [] }; if (o) for (var k in o) s[k] = o[k]; this.m.steps.push(s); this.cur = null; return this; },
+    sub: function (name, fn, text, o) {
+      this.subName = name; fn.call(this, 0); this.subName = null;
+      if (o && o.twin) { this.subName = name + ' 2'; this.twin = name; fn.call(this, 1); this.subName = null; }   /* два одинаковых узла: fn(0) и fn(1) отличаются только местом */
+      var s = { text: text || '', attach: name, parts: [] }; if (o) for (var k in o) if (k !== 'twin') s[k] = o[k]; this.m.steps.push(s);
+      if (this.twin) { this.m.steps.push({ text: '', attach: name + ' 2', parts: [], twin: this.twin }); this.twin = null; }
+      this.cur = null; return this;
+    },
     put: function (part, color, pos, rot, id, extra) {
       id = id || 'd' + (++this.n);
       pos = [pos[0], pos[1] - this.y0 * 8, pos[2]];
@@ -46,12 +52,12 @@ var LIB = (function () {
     a: function (part, color, x, z, H, dir, id, extra) {
       var t = KIT.CAT[part].t, map = t === 'axle' || t === 'pin' || t === 'reel' || part === '29219' ? DX : part === '32474' || t === 'beam' ? DY : DZ;
       this.last = [x, z, r3(H / 8 + this.y0), dir];
-      return this.put(part, color, [x * 20, -H, z * 20], map[dir], id, extra);
+      var q = dir.split('@');   /* '+x@90' — то же, но колесо повёрнуто на четверть оборота вокруг оси */
+      return this.put(part, color, [x * 20, -H, z * 20], map[q[0]] + (q[1] ? '*' + (map === DX ? 'X' : 'Z') + q[1] : ''), id, extra);
     },
     wheel: function (x, z, H, dir, tyre) { this.a('55982', C.WHITE, x, z, H, dir); this.a(tyre || '92402', C.BLACK, x, z, H, dir); },
     belt: function (part, color, a, b) { var id = 'd' + (++this.n); this.m.parts.push({ id: id, part: part, color: color, on: [a, b] }); this.cur.parts.push(id); return id; },
-    string: function (path) { var y0 = this.y0, id = 'd' + (++this.n); this.m.parts.push({ id: id, part: '23241', color: C.BLACK, path: path.map(function (p) { return [p[0] * 20, -p[1] - y0 * 8, p[2] * 20]; }) }); this.cur.parts.push(id); return id; },
-    cable: function (text, dev, port, via) { var y0 = this.y0; this.m.steps.push({ text: text, cable: dev, port: port, parts: [], via: via && via.map(function (p) { return [p[0] * 20, -p[1] - y0 * 8, p[2] * 20]; }) }); this.cur = null; }
+    string: function (path) { var y0 = this.y0, id = 'd' + (++this.n); this.m.parts.push({ id: id, part: '23241', color: C.BLACK, path: path.map(function (p) { return [p[0] * 20, -p[1] - y0 * 8, p[2] * 20]; }) }); this.cur.parts.push(id); return id; }
   };
   /* высота отверстия у балки-кирпича, который стоит на пластине h */
   function hole(h) { return h * 8 + 14; }
@@ -62,7 +68,7 @@ var LIB = (function () {
   function get(key, opts) {
     var d = MODELS_[key]; if (!d) return null;
     var M = new Builder(d.title); d.build(M, opts || {});
-    var m = M.m; m.key = key; m.look = d.look; m.how = d.how; m.program = typeof d.program === 'function' ? d.program(opts || {}) : d.program; m.blocks = d.blocks && d.blocks(opts || {});
+    var m = M.m; m.key = key; m.wired = d.wired; m.look = d.look; m.how = d.how; m.program = typeof d.program === 'function' ? d.program(opts || {}) : d.program; m.blocks = d.blocks && d.blocks(opts || {});
     return m;
   }
   function r3(v) { return Math.round(v * 1000) / 1000; }
@@ -76,8 +82,8 @@ var LIB = (function () {
     var skip = {}, look = m.look || { lat: 24, lon: 40 };
     var parts = m.parts.filter(function (q) { if (!q.g) skip[q.id] = 1; return !!q.g; }).map(function (q) { return { id: q.id, part: q.part, color: q.color, x: q.g[0], z: q.g[1], h: q.g[2], rot: q.g[3] }; });
     var steps = m.steps.map(function (s) {
-      return { text: s.text, parts: (s.parts || []).filter(function (id) { return !skip[id]; }), sub: typeof s.sub === 'string' ? s.sub : '', attach: s.attach || '', cable: s.cable || '', port: s.port || 0, below: !!(s.look && s.look.lat < 0) };
-    }).filter(function (s) { return s.parts.length || s.attach || s.cable; });
+      return { text: s.text || s.tip || '', parts: (s.parts || []).filter(function (id) { return !skip[id]; }), sub: typeof s.sub === 'string' ? s.sub : '', attach: s.attach || '', below: !!(s.look && s.look.lat < 0) };
+    }).filter(function (s) { return s.parts.length || s.attach; });
     return { title: m.title, how: m.how || '', program: m.program || '', blocks: (m.blocks || []).map(function (r) { return r.map(function (b) { var a = typeof b === 'string' ? [b, null] : b; return { block: a[0], value: a[1] == null ? '' : String(a[1]) }; }); }),
       look: { lat: look.lat, lon: look.lon }, swing: (m.swing || []).map(function (w) { return { part: w.part, from: w.from, to: w.to }; }), parts: parts, steps: steps };
   }
@@ -85,7 +91,7 @@ var LIB = (function () {
     var M = new Builder(String(t.title || 'Модель')), bad = [];
     M.cur = { parts: [] };
     (t.parts || []).forEach(function (q) {
-      var c = KIT.CAT[q.part], dir = /^[+-][xyz]$/.test(q.rot);
+      var c = KIT.CAT[q.part], dir = /^[+-][xyz](@90)?$/.test(q.rot);
       if (!c || !KIT.G[q.part] || FLEX[c.t]) { bad.push(q.id + ': детали «' + q.part + '» нет в справочнике.'); return; }
       if (![q.x, q.z, q.h].every(function (v) { return typeof v === 'number' && isFinite(v); })) { bad.push(q.id + ': x, z и h должны быть числами.'); return; }
       if (onAxle(q.part) !== dir) { bad.push(q.id + ' (' + c.d + '): поворот «' + q.rot + '» не подходит. ' + (onAxle(q.part) ? 'Для деталей на осях rot — направление оси: +x, -x, +z, -z, +y или -y.' : 'Для этой детали rot — I, Y90, Y180, Y270 или другой поворот из списка.')); return; }
@@ -96,9 +102,8 @@ var LIB = (function () {
     m.look = look; m.how = t.how || ''; m.program = t.program || '';
     m.swing = (t.swing || []).filter(function (w) { return w && w.part; });
     m.steps = (t.steps || []).map(function (s) {
-      var o = { text: s.text || '', parts: s.parts || [] };
+      var o = { text: s.text || '', tip: s.text || '', parts: s.parts || [] };
       if (s.sub) o.sub = s.sub; if (s.attach) o.attach = s.attach;
-      if (s.cable) { o.cable = s.cable; o.port = s.port === -1 ? -1 : 1; o.parts = []; }
       if (s.below) o.look = { lat: -24, lon: look.lon };
       return o;
     });
