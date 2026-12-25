@@ -73,6 +73,7 @@ LIB.def('elephant', {
       M.step('', v); M.b('3702', C.LIME, x, z0, h, 'Y90');
       M.step('', v); M.b('3003', C.AZURE, x2, z0, h - 3);
       M.step('', v); [6, 7].forEach(function (d) { M.b('3004', C.AZURE, x2, z0 + d, h - 3); });
+      M.step('', v); M.b('4162', C.GREY, i ? 4 : -5, z0, h, 'Y90');
       M.step('', v); [0, 6].forEach(function (d) { M.b('3003', C.BLACK, x2, z0 + d, h - 6); });
       M.step('', v); [0, 6].forEach(function (d) { M.b('3709b', C.ORANGE, i ? 1 : -5, z0 + d, h - 7); });
     }

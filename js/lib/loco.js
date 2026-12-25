@@ -10,9 +10,9 @@ LIB.def('loco', {
     var C = LIB.C, S = [-2, 1], W = [-3, 2], R = { lat: 24, lon: 318 };
     M.y0 = 2;
     /* рама */
-    M.step(); S.forEach(function (x) { M.b('3703', C.LIME, x, -8, 0, 'Y90'); });
+    M.step(); S.forEach(function (x) { M.b('3703', C.LIME, x, -4, 0, 'Y90'); });
     M.step(); M.b('32001', C.ORANGE, -3, -9, -1); M.b('32001', C.ORANGE, -3, 7, -1);
-    M.step(); S.forEach(function (x) { M.b('3701', C.LIME, x, 8, 0, 'Y90'); });
+    M.step(); S.forEach(function (x) { M.b('3701', C.LIME, x, -8, 0, 'Y90'); });
     M.step(); M.b('32001', C.ORANGE, -3, 11, -1);
     M.step(); M.b('3700', C.LIME, -1, 6, 0); M.b('3700', C.LIME, -1, 7, 0);
     M.step(); M.b('57909', C.DGREY, -1, 11, 0, 'Y270');

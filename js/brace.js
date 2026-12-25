@@ -5,7 +5,7 @@
 var BRACE = (function () {
   'use strict';
   /* чем связывают: пластины, балки, кирпичи. Порядок не важен, важно, чтобы деталь была простой коробкой с шипами по всему верху */
-  var TIES = ['3023', '3710', '3666', '60479', '3709b', '32001', '3738', '4282', '3700', '3701', '3702', '3895', '3703', '3004', '3010', '3003', '3001'];
+  var TIES = ['3023', '3710', '3666', '60479', '3709b', '32001', '3738', '4282', '3700', '3701', '3702', '3895', '3703', '4162', '3004', '3010', '3003', '3001'];
   var SHAPES = {};
 
   function add(a, b) { return [a[0] + b[0], a[1] + b[1], a[2] + b[2]]; }
@@ -38,6 +38,7 @@ var BRACE = (function () {
   function ideas(model, res, S, opts) {
     opts = opts || {}; var g = res.graph, list = g.list, off = {}, until = Date.now() + (opts.time || 5000);
     (S.off && S.off.length ? S.off : [S.L.b]).forEach(function (P) { off[P.i] = 1; });
+    var BB = null; list.forEach(function (P) { BB = BB ? BB.map(function (v, i) { return i < 3 ? Math.min(v, P.bb[i]) : Math.max(v, P.bb[i]); }) : P.bb.slice(); });
     var boxes = []; list.forEach(function (P) { P.boxes.forEach(function (b) { boxes.push([b, P.i]); }); });
     var c = S.L.c.map(function (v) { return v / 0.4; }), REACH = opts.reach || 170, have = stock(model);
     function busy(p, skip) { return boxes.some(function (b) { return b[1] !== skip && p[0] > b[0][0] && p[0] < b[0][3] && p[1] > b[0][1] && p[1] < b[0][4] && p[2] > b[0][2] && p[2] < b[0][5]; }); }
@@ -74,8 +75,9 @@ var BRACE = (function () {
             var b = [s.box[0] + d[0], s.box[1] + d[1], s.box[2] + d[2], s.box[3] + d[0], s.box[4] + d[1], s.box[5] + d[2]];
             var full = !must || b[0] <= must[0] + 1 && b[2] <= must[2] + 1 && b[3] >= must[3] - 1 && b[5] >= must[5] - 1;
             if (must && Math.abs(b[1] - must[1]) > 1 || hits(b, gone)) return;
-            var v = (b[3] - b[0]) * (b[5] - b[2]) / 400;
-            found.push({ part: part, rot: rot, d: d, n: n, gone: gone, rank: Math.min(n[0], 4) * Math.min(n[1], 4) - v * 0.15 - (gone == null ? 1.5 : full ? 0 : 1) });
+            var v = (b[3] - b[0]) * (b[5] - b[2]) / 400, out = [0, 1, 2].reduce(function (n, i) { return n + (Math.max(0, BB[i] - b[i]) + Math.max(0, b[i + 3] - BB[i + 3])) / 20; }, 0);
+            if (out > 3) return;   /* не торчит из модели */
+            found.push({ part: part, rot: rot, d: d, n: n, gone: gone, rank: Math.min(n[0], 4) * Math.min(n[1], 4) - v * 0.15 - out - (gone == null ? 1.5 : full ? 0 : 1) });
           });
         });
       }); });
@@ -86,7 +88,7 @@ var BRACE = (function () {
       if (TIES.indexOf(P.part) < 0 || Math.abs(P.R[4] - 1) > 0.01 || (P.g.h || []).length && res.graph.links.some(function (L) { return (L.a === P || L.b === P) && L.type !== 'stud'; })) return;
       if (P !== S.L.a && P !== S.L.b && !g.links.some(function (L) { return L.type === 'stud' && (L.a === P && (L.b === S.L.a || L.b === S.L.b) || L.b === P && (L.a === S.L.a || L.a === S.L.b)); })) return;
       var h = P.g.b[4] - P.g.b[1], area = (P.bb[3] - P.bb[0]) * (P.bb[5] - P.bb[2]);
-      seek(sockets(P.i), P.i, TIES.filter(function (p) { var b = KIT.G[p].b; return (have[p] || p === P.part) && Math.abs(b[4] - b[1] - h) < 1 && (b[3] - b[0]) * (b[5] - b[2]) > area - 100; }), P.bb);
+      seek(sockets(P.i), P.i, TIES.filter(function (p) { var b = KIT.G[p].b; return p !== '4162' && (have[p] || p === P.part) && Math.abs(b[4] - b[1] - h) < 1 && (b[3] - b[0]) * (b[5] - b[2]) > area - 100; }), P.bb);
     });
     found.sort(function (a, b) { return b.rank - a.rank; });
 

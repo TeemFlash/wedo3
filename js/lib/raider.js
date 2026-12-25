@@ -18,7 +18,7 @@ LIB.def('raider', {
     /* хаб и корма */
     M.step(); M.b('19071c01', C.WHITE, -2, 0, 1, 'I', 'hub');
     M.step(); M.b('3001', C.ORANGE, -2, 8, 1); M.b('3010', C.AZURE, -2, 10, 1);
-    M.step(); M.b('3001', C.ORANGE, -2, 8, 4); M.b('3010', C.AZURE, -2, 10, 4);
+    M.step(); M.b('3001', C.ORANGE, -2, 8, 4); M.b('3001', C.AZURE, -2, 10, 4);
     /* нос */
     M.step(); if (o.dist) M.b('20844', C.WHITE, -1, -6, 1, 'Y270', 'dist'); else M.b('3001', C.AZURE, -1, -6, 1, 'Y90');
     M.step(); [-2, 1].forEach(function (x) { M.b('4286', C.ORANGE, x, -5, 1); });
