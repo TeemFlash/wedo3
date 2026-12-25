@@ -338,7 +338,7 @@ var BOOK = (function () {
     R.h = bottom - R.y - foot;
     var s = scene(g, R, st, e.done, parts, L, cap, ghost);
     if (th) pointer(g, th, s.hot);
-    if (e.done.length && !s.hot) (BOOK.blind = BOOK.blind || []).push(e.n + (small ? 'у' : ''));   /* новой детали не видно — шагу нужен другой взгляд look */
+    if (e.done.length && !s.hot && (st.parts.length || st.attach)) (BOOK.blind = BOOK.blind || []).push(e.n + (small ? 'у' : ''));   /* новой детали не видно — шагу нужен другой взгляд look */
     if (axles.length) rulers(g, right, bottom, axles, parts);
     /* подсказка стоит левее линеек с осями, а если рядом тесно — над ними */
     var rul = axles.length ? Math.max.apply(null, axles.map(function (it) { return AXLE[it.id]; })) * 20 * 0.4 / 25.4 * 150 + 138 : 0, free = w - m * 2 - rul;
@@ -361,9 +361,15 @@ var BOOK = (function () {
     return p;
   }
 
+  /* Готовая модель: если её собирали лёжа, на картинках она уже стоит. show — откуда на неё смотреть */
+  function ready(model, all) {
+    if (!model.stand) return all;
+    return all.map(function (it) { var o = {}; for (var k in it) o[k] = it[k]; if (it.m) o.m = KIT.stand(it.m); if (it.path) o.path = it.path.map(KIT.standPoint); return o; });
+  }
+  function show(model) { return model.show || model.look; }
   function coverPage(model, all, parts, nSteps, author) {
-    var p = page(['#bfe0f5', '#f7fbfe']), g = p.g; p.nofoot = true;
-    var img = LD.snapshot(all, parts, { width: 1900, height: 1500, lat: model.look.lat, lon: model.look.lon, pad: 0.07, ground: true });
+    var p = page(['#bfe0f5', '#f7fbfe']), g = p.g, V = show(model); p.nofoot = true;
+    var img = LD.snapshot(ready(model, all), parts, { width: 1900, height: 1500, lat: V.lat, lon: V.lon, pad: 0.07, ground: true });
     var flat = (img.box[2] - img.box[0]) / (img.box[3] - img.box[1]) > 1.75;   /* длинная модель: название в одну строку, модель под ним во всю ширину */
     if (flat) fitDraw(g, img, 60, 130, PW - 60, 1100); else fitDraw(g, img, 470, 90, 1284, 1100);
     font(g, 30, 900); g.fillStyle = BLUE; g.fillText('WeDo 3.0 · инструкция', 80, 120);
@@ -425,17 +431,20 @@ var BOOK = (function () {
   function mechPage(model, all, parts) {
     var mv = model.moving || {}, keys = Object.keys(mv);
     if (!keys.length) return null;
-    var p = page(['#e9f5ee', '#ffffff']), g = p.g, look = { lat: model.look.lat, lon: model.look.lon };
+    var p = page(['#e9f5ee', '#ffffff']), g = p.g, look = show(model);
     var items = all.map(function (it) {
       if (mv[it.key] != null || it.id === '21980' || it.path) return it;
       var o = {}; for (var k in it) o[k] = it[k]; o.alpha = 0.26; return o;
     });
     var R = { x: 560, y: 40, w: PW - 600, h: PH - 150 };
-    var im = LD.snapshot(items, parts, { width: Math.round(R.w * 1.5), height: Math.round(R.h * 1.5), lat: look.lat, lon: look.lon, pad: 0.05 });
+    var im = LD.snapshot(ready(model, items), parts, { width: Math.round(R.w * 1.5), height: Math.round(R.h * 1.5), lat: look.lat, lon: look.lon, pad: 0.05 });
     g.drawImage(im, R.x, R.y, R.w, R.h);
     var P = function (q) { var z = im.project(q); return [R.x + z[0] / 1.5, R.y + z[1] / 1.5]; };
     var put = [];
-    (model.spins || []).slice().sort(function (a, b) { return b.speed - a.speed; }).forEach(function (b) {   /* круговые стрелки вокруг валов */
+    (model.spins || []).map(function (b) {
+      if (!model.stand) return b;
+      var o = {}; for (var k in b) o[k] = b[k]; o.at = KIT.standPoint(b.at); o.axis = KIT.standPoint(b.axis); return o;
+    }).sort(function (a, b) { return b.speed - a.speed; }).forEach(function (b) {   /* круговые стрелки вокруг валов */
       var u = Math.abs(b.axis[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0], a = b.axis;
       var e1 = [a[1] * u[2] - a[2] * u[1], a[2] * u[0] - a[0] * u[2], a[0] * u[1] - a[1] * u[0]], e2 = [a[1] * e1[2] - a[2] * e1[1], a[2] * e1[0] - a[0] * e1[2], a[0] * e1[1] - a[1] * e1[0]];
       var hi = b.span[1], lo = b.span[0], w = P([b.at[0] + a[0] * hi, b.at[1] + a[1] * hi, b.at[2] + a[2] * hi]), v = P([b.at[0] + a[0] * lo, b.at[1] + a[1] * lo, b.at[2] + a[2] * lo]);
@@ -504,7 +513,7 @@ var BOOK = (function () {
 
   function finishPage(model, all, parts) {
     var p = page(['#fff0c2', '#fffaf0']), g = p.g; p.nofoot = true;
-    var img = LD.snapshot(all, parts, { width: 1500, height: 1250, lat: 22, lon: model.look.lon + 180, pad: 0.06, ground: true });
+    var V = show(model), img = LD.snapshot(ready(model, all), parts, { width: 1500, height: 1250, lat: model.stand ? V.lat : 22, lon: model.stand ? 360 - V.lon : V.lon + 180, pad: 0.06, ground: true });
     fitDraw(g, img, 800, 60, 940, model.blocks ? 760 : 1050);
     font(g, 112, 900); g.fillStyle = '#1f9d55'; g.fillText('Готово!', 76, 190);
     font(g, 32, 800); g.fillStyle = INK; var y = 262; y += 42 * wrap(g, model.program || model.finish || '', 80, y, 700, 42, 11);
@@ -544,6 +553,7 @@ var BOOK = (function () {
   function plan(model, all, parts, set) {   /* список страниц: функции, каждая рисует одну */
     var look = model.look, jobs = [], total = model.steps.length, S = model.steps;
     var e = extent(all, look), cap = Math.min((PW - 60) / e[0], 860 / e[1]) * 1.02;
+    if (model.stand) total++;
     jobs.push(function () { return coverPage(model, all, parts, total, set.author); });
     jobs.push(function () { return bomPages(all, parts, model); });
     var done = [], n = 0, i = 0, home = look.lat + '/' + look.lon, turned = home, main = [];
@@ -566,6 +576,13 @@ var BOOK = (function () {
       done = done.concat(s.attach ? s.subParts || [] : [], s.parts); i++;
     }
     flush();
+    if (model.stand) (function (num) {   /* последний шаг: модель собирали лёжа, теперь ставим на ноги */
+      jobs.push(function () {
+        var up = ready(model, all), V = show(model), x = extent(up, V), p = page();
+        drawStep(p.g, { step: { parts: [], tip: 'Поставь модель на ноги.' }, done: up, n: num, turned: true }, 0, 48, PW, PH - 72, parts, V, Math.min((PW - 90) / x[0], 830 / x[1]), false);
+        return p;
+      });
+    })(++n);
     if (model.how && model.moving && Object.keys(model.moving).length) jobs.push(function () { return mechPage(model, all, parts); });
     jobs.push(function () { return finishPage(model, all, parts); });
     return { jobs: jobs, steps: total };
@@ -624,7 +641,7 @@ var BOOK = (function () {
     return LD.loadAll(pre ? idsOf(pre) : LD.parseModel(src.ldr).items.map(function (i) { return i.id; })).then(function (P) {
       var m = pre || modelFrom(src, P);
       var all = [].concat.apply(m.twins || [], m.steps.map(function (s) { return s.parts; })).filter(function (it) { return it.path || P[it.id]; });
-      return LD.snapshot(all, P, { width: w, height: h, lat: m.look.lat, lon: m.look.lon, pad: 0.05, ground: true });
+      var V = show(m); return LD.snapshot(ready(m, all), P, { width: w, height: h, lat: V.lat, lon: V.lon, pad: 0.05, ground: true });
     });
   }
 

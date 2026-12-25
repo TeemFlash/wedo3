@@ -43,7 +43,7 @@
       var a = S.ai, info = a.check || {};
       $('#bopts').innerHTML = '<div class="bopt"><span class="bopt-l">Запрос</span><p class="bfile">' + esc(a.request) + '</p></div>' +
         '<div class="bopt"><span class="bopt-l">Как работает</span><p class="bfile">' + esc(a.model.how || '') + '</p></div>' +
-        (info.errors && info.errors.length ? '<p class="bwarn">Claude не успел исправить всё: ' + esc(info.errors.slice(0, 3).join(' ')) + '</p>' : '') +
+        (info.warnings && info.warnings.length ? '<p class="bwarn">' + esc(info.warnings.slice(0, 2).join(' ')) + '</p>' : '') +
         '<div class="bchips"><button type="button" class="bchip" id="aiAgain">' + kicon('ai', 20) + ' Другой вариант</button></div>';
       return;
     }
@@ -55,7 +55,7 @@
       var d = LIB.info(S.lib), on = !!S.opts.dist;
       $('#bopts').innerHTML = '<div class="bopt"><span class="bopt-l">' + esc(d.title) + '</span><p class="bfile">' + esc(d.about) + '</p></div>' +
         '<div class="bopt"><span class="bopt-l">Электроника</span><div class="bchips"><span class="bchip fixed">Смартхаб</span><span class="bchip fixed">Мотор</span>' +
-        '<button type="button" class="bchip tog' + (on ? ' on' : '') + '" aria-pressed="' + on + '" data-toggle="dist"><i class="tick">' + (on ? W.icon('check', 18) : '') + '</i>Датчик расстояния</button></div></div>';
+        (d.sensors.length ? '<button type="button" class="bchip tog' + (on ? ' on' : '') + '" aria-pressed="' + on + '" data-toggle="dist"><i class="tick">' + (on ? W.icon('check', 18) : '') + '</i>Датчик расстояния</button>' : '') + '</div></div>';
       return;
     }
     var k = MODELS.kind(S.kind), o = curOpts();
@@ -161,16 +161,32 @@
   }
 
   /* ---------- Claude собирает модель ---------- */
-  /* как модель выглядит спереди и сзади — Claude смотрит на неё перед тем, как закончить */
-  function picture(model) {
-    var b = KIT.toBook(model), all = [].concat.apply([], b.steps.map(function (s) { return s.parts; }));
-    return LD.loadAll(all.filter(function (it) { return !it.path; }).map(function (it) { return it.id; })).then(function (P) {
-      return [0, 180].map(function (turn) {
-        var im = LD.snapshot(all.filter(function (it) { return it.path || P[it.id]; }), P, { width: 900, height: 700, lat: b.look.lat, lon: b.look.lon + turn, pad: 0.05, ground: true });
-        var c = document.createElement('canvas'); c.width = 900; c.height = 700;
-        var g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 900, 700); g.drawImage(im, 0, 0);
-        return c.toDataURL('image/jpeg', 0.85).split(',')[1];
+  /* Модель на верстаке с четырёх сторон на одной картинке. a: { model, stand, bad, big }; виноватые детали розовые,
+     в углу каждого вида — куда идут x, z и h, чтобы Claude не путал стороны */
+  function picture(a) {
+    var bad = {}; (a.bad || []).forEach(function (id) { bad[id] = 1; });
+    var items = a.model.parts.map(function (q) { var m = q.pos.concat(KIT.parseRot(q.rot)); return { id: q.part, color: bad[q.id] ? 5 : q.color, m: a.stand ? KIT.stand(m) : m }; });
+    var V = a.stand ? [['Спереди сбоку', 14, 32], ['Спереди', 6, 0], ['Сбоку', 6, 90], ['Сзади', 14, 212]] : [['Спереди сбоку', 20, 38], ['Спереди', 8, 0], ['Сбоку', 8, 90], ['Сзади сбоку', 24, 218]];
+    var w = a.big ? 800 : 620, h = a.big ? 720 : 540;
+    return LD.loadAll(items.map(function (it) { return it.id; })).then(function (P) {
+      var c = document.createElement('canvas'), g = c.getContext('2d'); c.width = w * 2; c.height = h * 2;
+      items = items.filter(function (it) { return P[it.id]; });
+      g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+      V.forEach(function (v, i) {
+        var X = (i % 2) * w, Y = (i >> 1) * h, R = LD.view(v[1], v[2]);
+        g.drawImage(LD.snapshot(items, P, { width: w, height: h - 34, lat: v[1], lon: v[2], pad: 0.04 }), X, Y + 34);
+        g.strokeStyle = '#c9d3df'; g.lineWidth = 2; g.strokeRect(X, Y, w, h);
+        g.fillStyle = '#1d2b3a'; g.font = '700 22px sans-serif'; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillText(v[0], X + 14, Y + 20);
+        [['+x', [1, 0, 0], '#d42a2a'], ['+z', [0, 0, 1], '#1f63d0'], ['+h', [0, -1, 0], '#1c8a3a']].forEach(function (ax) {
+          var d = a.stand ? KIT.standPoint(ax[1]) : ax[1], dx = 0, dy = 0, k;
+          for (k = 0; k < 3; k++) { dx += R[0][k] * d[k]; dy -= R[1][k] * d[k]; }
+          if (Math.sqrt(dx * dx + dy * dy) < 0.3) return;   /* ось смотрит прямо на нас */
+          var x0 = X + 62, y0 = Y + h - 62;
+          g.strokeStyle = g.fillStyle = ax[2]; g.lineWidth = 4; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x0 + dx * 32, y0 + dy * 32); g.stroke();
+          g.font = '700 18px sans-serif'; g.textAlign = 'center'; g.fillText(ax[0], x0 + dx * 47, y0 + dy * 47);
+        });
       });
+      return [c.toDataURL('image/jpeg', 0.86).split(',')[1]];
     });
   }
   var aiCtl = null;
@@ -179,22 +195,19 @@
     var ctl = aiCtl = new AbortController(), token = ++S.token;
     clearPages();
     $('.ask-go').disabled = true;
-    $('#askHint').innerHTML = 'Claude собирает «' + esc(text) + '». Сложная модель занимает несколько минут. <button type="button" class="linkbtn" id="aiStop">Остановить</button>';
+    $('#askHint').innerHTML = 'Claude собирает «' + esc(text) + '». Он строит по частям и смотрит на каждую. По оценке это 5–15 минут, не закрывай страницу. <button type="button" class="linkbtn" id="aiStop">Остановить</button>';
     $('#askHint').classList.remove('warn');
     var done = function () { if (aiCtl === ctl) aiCtl = null; $('.ask-go').disabled = false; };
     AI.generate(text, { signal: ctl.signal, picture: picture, onStatus: function (t) { if (token === S.token) setStatus(t, true); } }).then(function (r) {
       done(); if (token !== S.token) return;
       S.ai = { model: r.model, check: r.check, request: text }; S.imported = null;
-      $('#askHint').textContent = 'Claude собрал модель' + (r.rounds > 1 ? ' с ' + r.rounds + '-й попытки' : '') + ', и она прошла проверку сайта.';
+      var min = Math.max(1, Math.round(r.seconds / 60));
+      $('#askHint').textContent = (r.unfinished ? r.unfinished + ' Показываю последний вариант, который прошёл проверку сайта.' :
+        'Claude собрал модель за ' + min + ' ' + BOOK.plural(min, 'минуту', 'минуты', 'минут') + ', и она прошла проверку сайта.');
+      $('#askHint').classList.toggle('warn', !!r.unfinished);
       renderKinds(); renderOpts(); generate();
     }, function (e) {
       done(); if (token !== S.token) return;
-      if (e && e.best) {
-        S.ai = { model: e.best.model, check: e.best.check, request: text }; S.imported = null;
-        $('#askHint').textContent = e.message + ' Показываю лучший вариант — проверь его перед сборкой.';
-        $('#askHint').classList.add('warn');
-        renderKinds(); renderOpts(); generate(); return;
-      }
       setStatus('', false);
       $('#askHint').textContent = (e && e.message) || String(e); $('#askHint').classList.add('warn');
     });
@@ -240,7 +253,7 @@
       }
       hint.classList.remove('warn');
       S.imported = null; S.ai = null;
-      if (key) { S.lib = key; S.opts = { dist: dist }; hint.textContent = 'Ближе всего к запросу — «' + LIB.info(key).title + '»' + (dist ? ' с датчиком расстояния.' : ' без датчиков.'); }
+      if (key) { S.lib = key; S.opts = { dist: dist }; hint.textContent = 'Ближе всего к запросу — «' + LIB.info(key).title + '»' + (!LIB.info(key).sensors.length ? '.' : dist ? ' с датчиком расстояния.' : ' без датчиков.'); }
       else { S.lib = null; S.kind = r.kind; S.opts = r.opts; hint.textContent = 'Собираю учебный стенд: ' + MODELS.describe(r.kind, MODELS.build(r.kind, r.opts).opts) + '.'; }
       renderKinds(); renderOpts(); generate();
       if (document.activeElement) document.activeElement.blur();

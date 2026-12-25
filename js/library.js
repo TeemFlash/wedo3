@@ -16,6 +16,12 @@ var LIB = (function () {
   var DZ = { '+z': 'I', '-z': 'Y180', '+x': 'Y270', '-x': 'Y90', '+y': 'X270', '-y': 'X90' };
   var DY = { '+y': 'I', '-y': 'X180', '+z': 'X270', '-z': 'X90', '+x': 'Z90', '-x': 'Z270' };
 
+  /* направление оси → поворот детали. '+x@90' — то же, но колесо или балка повёрнуты на четверть оборота вокруг оси; бывает ещё @180 и @270 */
+  function axRot(part, dir) {
+    var t = KIT.CAT[part].t, map = t === 'axle' || t === 'pin' || t === 'reel' || part === '29219' ? DX : part === '32474' || t === 'beam' ? DY : DZ, q = dir.split('@');
+    return map[q[0]] + (q[1] ? '*' + (map === DX ? 'X' : map === DY ? 'Y' : 'Z') + q[1] : '');
+  }
+
   function Builder(title) {
     this.m = { title: title, parts: [], steps: [], swing: [] };
     this.n = 0; this.cur = null; this.subName = null; this.y0 = 0;   /* y0 — поднять всё, что ставится дальше, на столько пластин */
@@ -50,10 +56,8 @@ var LIB = (function () {
     },
     /* всё, что на осях: (x, z) — центр в шипах, H — высота центра в LDU; dir — куда смотрит ось детали */
     a: function (part, color, x, z, H, dir, id, extra) {
-      var t = KIT.CAT[part].t, map = t === 'axle' || t === 'pin' || t === 'reel' || part === '29219' ? DX : part === '32474' || t === 'beam' ? DY : DZ;
       this.last = [x, z, r3(H / 8 + this.y0), dir];
-      var q = dir.split('@');   /* '+x@90' — то же, но колесо или балка повёрнуты на четверть оборота вокруг оси; бывает ещё @180 и @270 */
-      return this.put(part, color, [x * 20, -H, z * 20], map[q[0]] + (q[1] ? '*' + (map === DX ? 'X' : map === DY ? 'Y' : 'Z') + q[1] : ''), id, extra);
+      return this.put(part, color, [x * 20, -H, z * 20], axRot(part, dir), id, extra);
     },
     wheel: function (x, z, H, dir, tyre) { this.a('55982', C.WHITE, x, z, H, dir); this.a(tyre || '92402', C.BLACK, x, z, H, dir); },
     belt: function (part, color, a, b) { var id = 'd' + (++this.n); this.m.parts.push({ id: id, part: part, color: color, on: [a, b] }); this.cur.parts.push(id); return id; },
@@ -68,9 +72,23 @@ var LIB = (function () {
   function get(key, opts) {
     var d = MODELS_[key]; if (!d) return null;
     var M = new Builder(d.title); d.build(M, opts || {});
-    var m = M.m; m.key = key; m.wired = d.wired; m.look = d.look; m.how = d.how; m.program = typeof d.program === 'function' ? d.program(opts || {}) : d.program; m.blocks = d.blocks && d.blocks(opts || {});
+    var m = M.m; m.key = key; m.wired = d.wired; m.look = d.look; m.stand = !!d.stand; if (d.show) m.show = d.show; m.how = d.how; m.program = typeof d.program === 'function' ? d.program(opts || {}) : d.program; m.blocks = d.blocks && d.blocks(opts || {});
     return m;
   }
+  /* модель текстом, шаг на строку: «узел|lat,lon|деталь цвет x z h поворот id; …», «>узел|lat,lon|» — поставить готовый узел на модель */
+  function rows(M, text) {
+    text.trim().split('\n').forEach(function (l) {
+      var f = l.trim().split('|'), sub = f[0], v = f[1].split(','), look = f[1] ? { lat: +v[0], lon: +v[1] } : null, st = { text: '', parts: [] };
+      if (look) st.look = look;
+      if (sub.charAt(0) === '>') st.attach = sub.slice(1); else if (sub) st.sub = sub;
+      M.m.steps.push(st); M.cur = st;
+      f[2].split(';').forEach(function (t) {
+        var q = t.trim().split(' '); if (q.length < 6) return;
+        if (onAxle(q[0])) M.a(q[0], +q[1], +q[2], +q[3], q[4] * 8, q[5], q[6]); else M.b(q[0], +q[1], +q[2], +q[3], +q[4], q[5], q[6]);
+      });
+    });
+  }
+  function make(title, build) { var M = new Builder(title); build(M); return M.m; }
   function r3(v) { return Math.round(v * 1000) / 1000; }
 
   /* ---------- Язык, на котором Claude описывает модель ----------
@@ -110,6 +128,31 @@ var LIB = (function () {
     m.blocks = blocks(t.blocks); m.bad = bad;
     return m;
   }
+  /* Зеркальная деталь: левая рука → правая, x → −x. Форму детали не отразить, поэтому ищем поворот, который даёт то же самое */
+  var SYM = {};
+  function symAxis(part) {
+    if (SYM[part] != null) return SYM[part];
+    var g = KIT.G[part], key = function (p) { return p.map(function (v) { return typeof v === 'number' ? Math.round(v * 2) / 2 + 0 : v; }).join(); };
+    var flip = function (p, i) { p = p.slice(); p[i] = -p[i]; return p; };
+    var fits = [0, 2, 1].filter(function (i) {
+      if (i !== 1 && Math.abs(g.b[i] + g.b[i + 3]) > 1 || i === 1 && Math.abs(g.b[1] + g.b[4]) > 1) return false;
+      var same = function (list, n) { var set = {}; list.forEach(function (p) { set[key(p.slice(0, n))] = 1; }); return list.every(function (p) { return set[key(flip(p.slice(0, n), i))]; }); };
+      return same(g.s, 3) && same((g.h || []).map(function (h) { return h.slice(0, 3).concat(h[3], h[4]); }), 5) && (g.s2 || []).every(function (p) { var f = flip(flip(p, i), i + 3); return g.s2.some(function (o) { return key(o) === key(f); }); });
+    });
+    return (SYM[part] = fits.length ? fits[0] : 0);
+  }
+  function mirror(q) {
+    var ax = symAxis(q.part), dir = onAxle(q.part), R = KIT.parseRot(dir ? axRot(q.part, q.rot) : q.rot), M = R && R.map(function (v, n) { var r = Math.floor(n / 3), c = n % 3; return ((r === 0 ? -1 : 1) * (c === ax ? -1 : 1) * v) + 0; }), o = {};
+    if (!M) return null;
+    for (var k in q) o[k] = q[k];
+    if (dir) {
+      ['+x', '-x', '+z', '-z', '+y', '-y'].some(function (d) { return ['', '@90', '@180', '@270'].some(function (a) { var ok = KIT.parseRot(axRot(q.part, d + a)).every(function (v, i) { return v === M[i]; }); if (ok) o.rot = d + a; return ok; }); });
+      o.x = -q.x + 0; return o;
+    }
+    var b = NOM[q.part] || KIT.G[q.part].b, w = 0; [0, 1, 2].forEach(function (i) { w += Math.abs(R[i]) * (b[i + 3] - b[i]); });
+    o.rot = KIT.rotName(M); if (Array.isArray(o.rot)) return null;
+    o.x = r3(-q.x - w / 20) + 0; return o;
+  }
   /* программа: [{block, value}] → формат W.EXAMPLES; незнакомые блоки пропускаем */
   function blocks(rows) {
     if (!Array.isArray(rows) || typeof W === 'undefined') return null;
@@ -131,7 +174,7 @@ var LIB = (function () {
   var ABOUT = {
     '2780': 'штифт с трением, соединяет две балки', '3706': 'ось 6', '3737': 'ось 10', '4519': 'ось 3', '32062': 'ось 2', '44294': 'ось 7', '87083': 'ось 4 с упором на конце (+ направление)',
     '6588': 'прозрачный редуктор: внутри лежит червяк 32905, над ним шестерёнка 3648b. При rot I червяк вдоль x, при Y90 — вдоль z. Ставь его на пластину 3709b, которая лежит на высоте низа мотора: тогда червяк точно напротив выхода мотора',
-    '21980': 'мотор. Выход — крестовое отверстие на стороне z=0 (при rot I), ось вставляется спереди и выходит в сторону -z. Провод выходит с другой стороны',
+    '21980': 'мотор. Выход — крестовое отверстие на стороне z=0 (при rot I), ось вставляется спереди и выходит в сторону -z. Провод выходит с другой стороны. Он шире своего основания: выше h + 1,5 бока выступают на полшипа (занято 3 шипа по ширине), поэтому стенки ставь в шипе от него или ниже',
     '44728': 'уголок: сверху 2 шипа, а на стороне -z вертикальная стенка вниз с четырьмя боковыми шипами', '4185': 'прозрачный шкив',
     '32198': 'коническая 20 зубьев, только под 90°', '32530': 'пластина 1×2 со стойкой и круглым отверстием вдоль z ровно на высоте оси мотора', '32905': 'червяк, длина 2 шипа',
     '42022': 'скруглённый кирпич 1×6: высокий край у +z, плавно спускается к -z', '50950': 'скруглённый скос 1×3 без шипов: высокий край у +z, низкий у -z', '55982': 'диск колеса (на него шина 92402 или 56891 в ту же точку с тем же rot)', '56891': 'широкая шина для диска 55982',
@@ -178,5 +221,5 @@ var LIB = (function () {
     });
     return best;
   }
-  return { NOT_FOR_AI: NOT_FOR_AI, toGrid: toGrid, fromGrid: fromGrid, catalog: catalog, onAxle: onAxle, find: find, def: def, hole: hole, get: get, all: function () { return ORDER.map(function (k) { return MODELS_[k]; }); }, info: function (k) { return MODELS_[k]; }, C: C };
+  return { make: make, rows: rows, mirror: mirror, axRot: axRot, NOT_FOR_AI: NOT_FOR_AI, toGrid: toGrid, fromGrid: fromGrid, catalog: catalog, onAxle: onAxle, find: find, def: def, hole: hole, get: get, all: function () { return ORDER.map(function (k) { return MODELS_[k]; }); }, info: function (k) { return MODELS_[k]; }, C: C };
 })();

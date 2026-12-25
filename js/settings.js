@@ -45,16 +45,16 @@
         '<button type="button" class="chk" id="aiCheck"' + (a.key ? '' : ' disabled') + '>Проверить</button></span>') +
       row('Старание', 'Дольше думает — меньше ошибок, но дороже', seg('aiEffort', [['medium', 'Быстро'], ['high', 'Хорошо'], ['xhigh', 'Лучше всего']], a.effort)) +
       '</div><p class="about">Ключ создаётся на <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener">console.anthropic.com</a>. ' +
-      'Он хранится только в этом браузере и отправляется только в Anthropic. Каждая модель оплачивается с баланса ключа: примерно от 50 центов до 3 долларов, ' +
-      'дороже, если Claude долго исправляет ошибки. Без ключа в генераторе есть 3 готовые сложные модели.</p></section>';
+      'Он хранится только в этом браузере и отправляется только в Anthropic. Каждая модель оплачивается с баланса ключа: по оценке от 1 до 3 долларов и 5–15 минут работы, ' +
+      'больше, если Claude долго исправляет ошибки. Без ключа в генераторе есть 4 готовые сложные модели.</p></section>';
   }
   function checkKey() {
     var b = $('#aiCheck'); b.disabled = true; b.textContent = 'Проверяю…';
     import(new URL('js/vendor/anthropic.mjs', document.baseURI).href).then(function (m) {
       var client = new m.default({ apiKey: AI.settings().key, dangerouslyAllowBrowser: true, maxRetries: 0 });
-      return client.models.retrieve(AI.MODEL);
+      return client.models.retrieve(AI.MODEL).catch(function (e) { if (e && (e.status === 404 || e.status === 403)) return client.models.retrieve(AI.SPARE); throw e; });
     }).then(function () { toast('Ключ работает', 2500); }, function (e) {
-      toast(e && e.status === 401 ? 'Ключ не подошёл' : e && e.status === 404 ? 'Ключу недоступна модель Claude Opus 5.5' : 'Не получилось проверить: ' + ((e && e.message) || e), 4000);
+      toast(e && e.status === 401 ? 'Ключ не подошёл' : e && e.status === 404 ? 'Ключу недоступны модели Claude Opus' : 'Не получилось проверить: ' + ((e && e.message) || e), 4000);
     }).then(function () { b.disabled = false; b.textContent = 'Проверить'; });
   }
   var armed = null;

@@ -1,0 +1,154 @@
+/* WeDo 3.0 — верстак, на котором Claude собирает модель по частям.
+   Здесь нет ни сети, ни картинок: только детали на столе, их проверка и ответы словами.
+   start — выбрать замысел и рабочую основу, edit — снять, подвинуть или добавить детали, finish — закончить.
+   Верстак помнит последнюю модель, которая прошла проверку: её и получит ребёнок, даже если Claude не успеет закончить. */
+var MAKER = (function () {
+  'use strict';
+  var FEW = 55;   /* меньше деталей — это ещё не модель, а механизм */
+
+  function create() {
+    var T = { idea: null, parts: [], swing: [], best: null, now: null, reviewed: false, edits: 0 };
+    function find(id) { return T.parts.filter(function (q) { return q.id === id; })[0]; }
+    function names(k) { return KIT.COLOR_NAMES[k] || k; }
+
+    /* ---------- Проверка того, что на столе ---------- */
+    function build() {
+      return LIB.fromGrid({ title: T.idea.title, parts: T.parts, swing: T.swing, steps: [], look: { lat: 24, lon: 40 } });
+    }
+    function check() {
+      var m = build(), r, bad = {};
+      m.stand = !!(T.base && T.base.stand);
+      var unit = {}; T.parts.forEach(function (q) { unit[q.id] = q.unit || ''; });
+      m.parts.forEach(function (q) { q.unit = unit[q.id]; });
+      if (m.bad.length) r = { errors: m.bad, warnings: [] };
+      else r = KIT.validate(m, { grid: true, steps: false });
+      var c = { model: m, res: r, errors: r.errors.slice(), warnings: r.warnings.slice() };
+      if (!c.errors.length) {
+        var a = ASM.steps(m, r); m.steps = a.steps; c.forced = a.forced;
+        if (a.forced.length) c.warnings.push('Эти детали некуда вставить по прямой, им мешают соседние: ' + a.forced.slice(0, 6).join(', ') + '. Подвинь их или соседей.');
+      }
+      c.errors.concat(c.warnings).forEach(function (e) { e = e.replace(/рядом под ней: .*$/, ''); T.parts.forEach(function (q) { if (e.length < 900 && new RegExp('(^|[^\\wА-Яа-я-])' + q.id.replace(/[^\w]/g, '\\$&') + '(?![\\wА-Яа-я-])').test(e)) bad[q.id] = 1; }); });
+      c.bad = c.errors.length ? Object.keys(bad) : [];
+      T.now = c;
+      if (!c.errors.length && T.parts.length) T.best = { model: m, parts: T.parts.map(copy), swing: T.swing.slice(), check: { errors: [], warnings: c.warnings } };
+      return c;
+    }
+    function copy(q) { var o = {}; for (var k in q) o[k] = q[k]; return o; }
+
+    /* ---------- Ответы словами ---------- */
+    function r2(v) { return Math.round(v * 100) / 100 + 0; }
+    function line(q) { return q.id + ': ' + q.part + ' цвет ' + q.color + ' x=' + r2(q.x) + ' z=' + r2(q.z) + ' h=' + r2(q.h) + ' ' + q.rot + (q.unit ? ' [' + q.unit + ']' : ''); }
+    function stock(all) {
+      var used = {}, out = {}; T.parts.forEach(function (q) { var k = q.part + ':' + q.color; used[k] = (used[k] || 0) + 1; });
+      Object.keys(KIT.SET).forEach(function (k) {
+        var id = k.split(':')[0], c = k.split(':')[1], left = KIT.SET[k] - (used[k] || 0);
+        if (!KIT.G[id] || LIB.NOT_FOR_AI[id] || /belt|string/.test((KIT.CAT[id] || {}).t)) return;
+        if (all ? left > 0 : left === 0 && used[k]) (out[id] = out[id] || []).push(all ? names(c).toLowerCase() + ' (' + c + ') ×' + left : names(c).toLowerCase());
+      });
+      return Object.keys(out).map(function (id) { return id + ' ' + out[id].join(', '); }).join('; ');
+    }
+    function size(c) {
+      var b = [1e9, 1e9, 1e9, -1e9, -1e9, -1e9]; if (!c.res.graph) return '';
+      c.res.graph.list.forEach(function (P) { for (var i = 0; i < 3; i++) { b[i] = Math.min(b[i], P.bb[i]); b[i + 3] = Math.max(b[i + 3], P.bb[i + 3]); } });
+      var x = r2((b[3] - b[0]) / 20), z = r2((b[5] - b[2]) / 20), h = (b[4] - b[1]) / 8, st = T.base && T.base.stand;
+      return 'Занято: x от ' + r2(b[0] / 20) + ' до ' + r2(b[3] / 20) + ', z от ' + r2(b[2] / 20) + ' до ' + r2(b[5] / 20) + ', h от ' + r2(-b[4] / 8) + ' до ' + r2(-b[1] / 8) + '. Готовая модель: ширина ' + x + ', ' +
+        (st ? 'рост ' + z + ', толщина ' + r2(h * 0.4) : 'длина ' + z + ', высота ' + r2(h * 0.4)) + ' (всё в шипах).';
+    }
+    function bare(c) {   /* белый хаб бросается в глаза — считаем, сколько его видно */
+      if (!c.res.graph) return '';
+      var hub = T.parts.filter(function (q) { return q.part === '19071c01'; })[0]; if (!hub) return '';
+      var s = Math.round(100 * Math.max(ASM.shown(c.res, hub.id, { lat: 20, lon: 35 }, c.model.stand), ASM.shown(c.res, hub.id, { lat: 20, lon: 325 }, c.model.stand)));
+      return s > 45 ? 'Хаб открыт на ' + s + '%: бросается в глаза белая коробка. Закрой его бока и верх (кроме кнопки и места перед разъёмами) деталями в цвет модели.' : 'Хаб открыт на ' + s + '%.';
+    }
+    function report(c, notes) {
+      var s = [], n = c.errors.length;
+      if (notes.length) s.push('Не выполнено:\n- ' + notes.join('\n- '));
+      if (n) s.push('Ошибок: ' + n + '. На картинке виноватые детали ярко-розовые.\n- ' + c.errors.slice(0, 14).join('\n- ') + (n > 14 ? '\n- и ещё ' + (n - 14) : ''));
+      else s.push('Ошибок нет: модель держится, механизм крутится и ничего не задевает.');
+      if (c.warnings.length) s.push('Замечания:\n- ' + c.warnings.join('\n- '));
+      s.push('Деталей: ' + T.parts.length + '. ' + size(c) + ' ' + bare(c));
+      var gone = stock(false); if (gone) s.push('В наборе кончились: ' + gone + '.');
+      return s.join('\n');
+    }
+    function answer(c, notes, extra) { return { ok: !c.errors.length, text: report(c, notes || []) + (extra ? '\n' + extra : ''), model: c.model, bad: c.bad, stand: c.model.stand }; }
+
+    /* ---------- Действия ---------- */
+    function start(t) {
+      var m = typeof BASES !== 'undefined' && BASES.get(t.base), g;
+      T.idea = { title: String(t.title || 'Модель').slice(0, 40), signs: (t.signs || []).slice(0, 8) }; T.base = m ? BASES.info(t.base) : null;
+      T.parts = []; T.swing = []; T.best = null; T.reviewed = false;
+      if (!m) return { ok: false, text: 'Стол пустой. Первой деталью ставь основание рамы. Осталось в наборе: ' + stock(true) + '.', model: null, bad: [] };
+      g = LIB.toGrid(m); g.steps.forEach(function (s) { s.parts.forEach(function (id) { var q = g.parts.filter(function (p) { return p.id === id; })[0]; q.unit = s.sub; T.parts.push(q); }); });
+      /* хаб, мотор и прочее с именами, остальное b1, b2… — чтобы не путать с деталями Claude */
+      var n = 0, map = {}; T.parts.forEach(function (q) { map[q.id] = /^d\d+$/.test(q.id) ? 'b' + (++n) : q.id; q.id = map[q.id]; });
+      T.swing = m.swing.map(function (w) { return { part: map[w.part] || w.part, from: w.from, to: w.to }; });
+      var c = check();
+      return answer(c, [], 'Основа на столе:\n' + T.parts.map(line).join('\n') + '\n\nОсталось в наборе: ' + stock(true) + '.');
+    }
+    function edit(t) {
+      var notes = [], ids = {};
+      if (!T.idea) return { ok: false, text: 'Сначала вызови start_model.', model: null, bad: [] };
+      T.edits++;
+      (t.remove || []).forEach(function (id) {
+        var n = T.parts.length;
+        T.parts = T.parts.filter(function (q) { return !(q.id === id || q.unit === id); });
+        if (T.parts.length === n) notes.push('Снять «' + id + '»: такой детали или узла нет.');
+      });
+      (t.move || []).forEach(function (w) {
+        var hit = T.parts.filter(function (q) { return w.ids.indexOf(q.id) >= 0 || (q.unit && w.ids.indexOf(q.unit) >= 0); });
+        if (!hit.length) notes.push('Подвинуть «' + w.ids.join(', ') + '»: таких деталей нет.');
+        hit.forEach(function (q) { q.x = r2(q.x + (w.x || 0)); q.z = r2(q.z + (w.z || 0)); q.h = r2(q.h + (w.h || 0)); });
+      });
+      T.parts.forEach(function (q) { ids[q.id] = 1; });
+      (t.add || []).forEach(function (p) {
+        var q = { id: String(p.id), part: String(p.part), color: p.color, x: +p.x, z: +p.z, h: +p.h, rot: String(p.rot || 'I'), unit: p.unit || '' }, two = null;
+        if (ids[q.id]) { T.parts = T.parts.filter(function (o) { return o.id !== q.id && o.id !== q.id + 'm'; }); }   /* та же деталь ещё раз — значит, исправленная */
+        if (p.mirror) {
+          try { two = LIB.mirror(q); } catch (e) { two = null; }
+          if (!two) notes.push(q.id + ': зеркальную пару сделать не получилось, поставь её сам.');
+          else if (Math.abs(two.x - q.x) < 0.01 && two.rot === q.rot) { notes.push(q.id + ': стоит ровно посередине, вторая такая же не нужна.'); two = null; }
+          else { two.id = q.id + 'm'; two.unit = twin(q.unit); }
+        }
+        [q, two].forEach(function (o) { if (o) { ids[o.id] = 1; T.parts.push(o); } });
+      });
+      if (t.swing && t.swing.length) T.swing = t.swing.map(function (w) { return { part: w.part, from: +w.from, to: +w.to }; });
+      T.swing.forEach(function (w) { if (!find(w.part)) notes.push('swing: детали «' + w.part + '» нет.'); });
+      return answer(check(), notes);
+    }
+    function twin(u) {
+      if (!u) return '';
+      var v = u.replace(/лев/, 'прав').replace(/Лев/, 'Прав'); if (v !== u) return v;
+      v = u.replace(/прав/, 'лев').replace(/Прав/, 'Лев'); return v !== u ? v : u;   /* узел без стороны (голова) — одна общая часть */
+    }
+    /* finish: сначала придирчивый взгляд на готовую модель, потом согласие */
+    function finish(t, left) {
+      if (!T.idea) return { ok: false, text: 'Сначала вызови start_model.', model: null, bad: [] };
+      var c = check(), miss = (t.signs || []).filter(function (s) { return !s.seen; });
+      T.words = { how: t.how || '', program: t.program || '', blocks: t.blocks, look: t.look };
+      if (c.errors.length) return answer(c, ['Закончить нельзя, пока есть ошибки.']);
+      if (left > 1 && T.parts.length < FEW) return answer(c, ['Рано заканчивать: всего ' + T.parts.length + ' деталей. Настоящая модель — 80–120. Дострой форму и отделку.']);
+      if (left > 1 && miss.length) return answer(c, ['Рано заканчивать, ты сам видишь, чего не хватает: ' + miss.map(function (s) { return s.sign + (s.fix ? ' (' + s.fix + ')' : ''); }).join('; ') + '. Исправь это через edit_model.']);
+      if (left > 2 && !T.reviewed) {
+        T.reviewed = true;
+        var a = answer(c, []); a.big = true;
+        a.text = 'Проверка пройдена, но прежде чем отдать модель ребёнку, посмотри на неё ещё раз, крупно и строго, как покупатель в магазине игрушек.\nТы обещал: ' + T.idea.signs.join('; ') + '.\n' +
+          '1. Узнает ли это ребёнок без подписи? Что больше всего мешает?\n2. Верны ли пропорции: голова, тело, руки, ноги, хвост?\n3. Есть ли голые места, дыры, торчащие палки, случайные цвета, открытый белый хаб?\n4. Симметрична ли модель там, где должна быть?\n' +
+          'Выбери 2–4 самых заметных недостатка, исправь их одним-двумя edit_model и снова вызови finish_model. ' + bare(c);
+        return a;
+      }
+      return { ok: true, done: true, text: 'Готово.' };
+    }
+
+    /* то, что получит ребёнок: последняя модель, прошедшая проверку */
+    function result() {
+      var b = T.best; if (!b) return null;
+      var m = b.model, w = T.words || {}, st = m.stand, L = w.look && isFinite(w.look.lat) && isFinite(w.look.lon) ? { lat: Math.max(8, Math.min(40, w.look.lat)), lon: w.look.lon } : null;
+      var o = LIB.fromGrid({ title: T.idea.title, how: w.how, program: w.program, blocks: w.blocks, swing: b.swing, parts: b.parts, steps: [], look: st ? { lat: 34, lon: 40 } : L || { lat: 24, lon: 40 } });
+      o.parts.forEach(function (q, i) { q.unit = b.parts[i].unit; }); o.stand = st; if (st) o.show = L || { lat: 14, lon: 28 };
+      o.steps = ASM.steps(o, KIT.validate(o, { grid: true, steps: false })).steps;
+      return { model: o, check: b.check, count: b.parts.length };
+    }
+    return { start: start, edit: edit, finish: finish, result: result, table: T, stock: stock, line: line };
+  }
+  return { create: create };
+})();

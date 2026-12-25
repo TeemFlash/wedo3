@@ -163,6 +163,9 @@ var KIT = (function () {
     String(r).replace(/\s+/g, '').split('*').forEach(function (n) { if (!ROT[n]) ok = false; else m = mmul(m, ROT[n]); });
     return ok ? m : null;
   }
+  /* модель собирали лёжа на спине (model.stand), а живёт она стоя: −z становится верхом, шипы смотрят на зрителя */
+  function stand(m) { return [-m[0], m[2], m[1], -m[3], -m[4], -m[5], m[9], m[10], m[11], m[6], m[7], m[8]]; }
+  function standPoint(p) { return [-p[0], p[2], p[1]]; }
   function rotName(m) {
     var k = Object.keys(ROT).filter(function (n) { return ROT[n].every(function (v, i) { return v === m[i]; }); })[0];
     if (k) return k;
@@ -206,9 +209,9 @@ var KIT = (function () {
      model: { title, parts:[{id, part, color, pos:[x,y,z], rot}], steps:[{text, parts:[id…]}] } */
   function validate(model, opts) {
     GRID = !!(opts && opts.grid);
-    try { return check(model); } finally { GRID = false; }
+    try { return check(model, !(opts && opts.steps === false)); } finally { GRID = false; }
   }
-  function check(model) {
+  function check(model, withSteps) {
     var errors = [], warns = [];
     function err(s) { if (errors.length < 40) errors.push(s); }
     if (!model || !Array.isArray(model.parts) || !model.parts.length) return { ok: false, errors: ['Нет списка деталей parts.'], warnings: [] };
@@ -500,7 +503,7 @@ var KIT = (function () {
       var slow = info.driven.filter(function (d) { return d.names.length; }).map(function (d) { return Math.abs(d.speed); });
       if (slow.length) info.ratio = Math.min.apply(null, slow);
       if (typeof PHYS !== 'undefined') {
-        var ph = PHYS.run({ list: list, links: links, rf: rf, base: base0, speed: speed, model: model, isLinked: isLinked, wp: wp, wd: wd, lp: lp, fmt: fmt, fdir: fdir });
+        var ph = PHYS.run({ list: list, links: links, rf: rf, base: base0, speed: speed, model: model, isLinked: isLinked, wp: wp, wd: wd, lp: lp, fmt: fmt, fdir: fdir, up: model.stand ? standPoint : null });
         ph.errors.forEach(err); warns = warns.concat(ph.warnings); info.moving = ph.info.moving; info.linked = ph.info.linked; info.phys = ph.info;
       }
     }
@@ -513,7 +516,8 @@ var KIT = (function () {
     }
 
     /* ---- шаги ---- */
-    if (!Array.isArray(model.steps) || !model.steps.length) err('Нет шагов steps.');
+    if (!withSteps) { /* порядок сборки посчитают потом */ }
+    else if (!Array.isArray(model.steps) || !model.steps.length) err('Нет шагов steps.');
     else {
       var seen = {}, placed = {}, subs = {};
       model.steps.forEach(function (s, n) {
@@ -550,15 +554,31 @@ var KIT = (function () {
   function plan(model, res) {
     var gr = (res || validate(model)).graph;
     if (!gr) return model.steps.map(function () { return { moves: [] }; });
-    var by = gr.byId, links = gr.links, main = {}, subs = {}, eye = [0, 0, 0];
+    var T = pather(gr), main = {}, subs = {};
+    return model.steps.map(function (s) {
+      var ids = s.parts || [], map = typeof s.sub === 'string' ? (subs[s.sub] = subs[s.sub] || {}) : main, out;
+      if (s.attach) ids = Object.keys(subs[s.attach] || {}).concat(ids);
+      T.eye(toEye(s.look || model.look || { lat: 28, lon: 145 }));
+      var mv = s.cable ? [] : T.moves(ids, map);
+      if (s.attach && !mv.length && Object.keys(map).length) mv = T.float(ids, map);
+      out = { moves: mv, mesh: s.cable || s.attach ? [] : T.meshes(ids, map) };
+      ids.forEach(function (id) { map[id] = 1; });
+      return out;
+    });
+  }
+  /* Как деталь попадает на место: направления и свободные пути. Этим же пользуется js/assemble.js, когда сам расставляет шаги */
+  function pather(gr) {
+    var by = gr.byId, links = gr.links, eye = [0, 0, 0];
     function range(P, d) {   /* проекция детали на направление */
       var b = P.bb, lo = 1e9, hi = -1e9;
       [0, 3].forEach(function (i) { [1, 4].forEach(function (j) { [2, 5].forEach(function (k) { var v = b[i] * d[0] + b[j] * d[1] + b[k] * d[2]; lo = Math.min(lo, v); hi = Math.max(hi, v); }); }); });
       return [lo, hi];
     }
+    function over(a, b) { return [0, 1, 2].every(function (q) { return Math.min(a[q + 3], b[q + 3]) - Math.max(a[q], b[q]) > 2; }); }
     function clear(ps, placed, d, skip, dist) {   /* пройдут ли детали по прямой */
       for (var t = 12; t <= dist; t += 12) for (var i = 0; i < ps.length; i++) for (var j = 0; j < placed.length; j++) {
         if (skip[placed[j].id + '|' + ps[i].id]) continue;
+        if ((ps[i].t === 'tyre' || placed[j].t === 'tyre') && over(ps[i].bb, placed[j].bb)) continue;   /* ось проходит сквозь коробку шины */
         var A = ps[i].boxes, B = placed[j].boxes;
         for (var x = 0; x < A.length; x++) for (var y = 0; y < B.length; y++) {
           var ok = false;
@@ -620,7 +640,7 @@ var KIT = (function () {
           var S = n.t === 'axle' || n.t === 'pin' ? n : o, ax = S.axis || wd(S, [1, 0, 0]);
           skip[o.id + '|' + n.id] = 1;
           [1, -1].forEach(function (sg) { cand.push({ d: [ax[0] * sg, ax[1] * sg, ax[2] * sg], w: 2, o: o, shaft: true }); });
-        } else if (L.type === 'tyre') { var az = wd(n, [0, 0, 1]); [1, -1].forEach(function (sg) { cand.push({ d: [az[0] * sg, az[1] * sg, az[2] * sg], w: 1, o: o, shaft: true }); }); }
+        } else if (L.type === 'tyre') { skip[o.id + '|' + n.id] = 1; var az = wd(n, [0, 0, 1]); [1, -1].forEach(function (sg) { cand.push({ d: [az[0] * sg, az[1] * sg, az[2] * sg], w: 1, o: o, shaft: true }); }); }
         else if (L.type === 'turn') cand.push({ d: wd(n, [0, n === L.a ? -1 : 1, 0]), w: 3, o: o });
         else if (L.type === 'ball') cand.push({ d: norm(sub(n.p, o.p)), w: 1, o: o });
         else if (L.type === 'worm' || L.type === 'mesh') {   /* шестерёнка без оси: опускаем её на соседнюю */
@@ -663,16 +683,7 @@ var KIT = (function () {
       });
       return out;
     }
-    return model.steps.map(function (s) {
-      var ids = s.parts || [], map = typeof s.sub === 'string' ? (subs[s.sub] = subs[s.sub] || {}) : main, out;
-      if (s.attach) ids = Object.keys(subs[s.attach] || {}).concat(ids);
-      eye = toEye(s.look || model.look || { lat: 28, lon: 145 });
-      var mv = s.cable ? [] : moves(ids, map);
-      if (s.attach && !mv.length && Object.keys(map).length) mv = float(ids, map);
-      out = { moves: mv, mesh: s.cable || s.attach ? [] : meshes(ids, map) };
-      ids.forEach(function (id) { map[id] = 1; });
-      return out;
-    });
+    return { move: move, moves: moves, float: float, meshes: meshes, eye: function (v) { eye = v; } };
   }
 
   /* направление от модели к глазу при взгляде look */
@@ -722,6 +733,7 @@ var KIT = (function () {
         return o;
       }),
       look: model.look && typeof model.look.lat === 'number' ? { lat: model.look.lat, lon: model.look.lon } : { lat: 28, lon: 145 },
+      show: model.show, stand: !!model.stand,
       how: model.how || model.about || '', program: model.program || '', blocks: model.blocks, wired: model.wired, moving: movingIds(model, res), spins: spins(model, res), sensors: model.sensors,
       finish: [model.how, model.program].filter(Boolean).join(' '),
       ai: true
@@ -842,5 +854,5 @@ var KIT = (function () {
     return rows.join('\n');
   }
 
-  return { validate: validate, plan: plan, toEye: toEye, toBook: toBook, mmul: mmul, fromBook: fromBook, catalog: catalog, parseRot: parseRot, rotName: rotName, ROT: ROT, CAT: CAT, SET: SET, G: G, COLOR_NAMES: COLOR_NAMES };
+  return { stand: stand, standPoint: standPoint, validate: validate, plan: plan, pather: pather, toEye: toEye, toBook: toBook, mmul: mmul, fromBook: fromBook, catalog: catalog, parseRot: parseRot, rotName: rotName, ROT: ROT, CAT: CAT, SET: SET, G: G, COLOR_NAMES: COLOR_NAMES };
 })();
