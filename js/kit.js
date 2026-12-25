@@ -196,7 +196,7 @@ var KIT = (function () {
   function len(a) { return Math.sqrt(dot(a, a)); }
   function r1(v) { return Math.round(v * 10) / 10; }
   /* GRID — сообщения в сетке: x и z в шипах, h в пластинах (так считает Claude), иначе в единицах LDraw */
-  var GRID = false;
+  var GRID = false, FAST = false;
   function r2(v) { return Math.round(v * 100) / 100 + 0; }
   function fmt(p) { return GRID ? '(x=' + r2(p[0] / 20) + ', z=' + r2(p[2] / 20) + ', h=' + r2(-p[1] / 8) + ')' : '(' + p.map(function (v) { return r1(v); }).join(', ') + ')'; }
   function fdir(v) { var i = v.map(Math.abs).indexOf(Math.max.apply(null, v.map(Math.abs))); return GRID ? (i === 1 ? (v[1] < 0 ? 'вверх (+y)' : 'вниз (-y)') : (v[i] < 0 ? '-' : '+') + 'xyz'[i]) : fmt(v); }
@@ -208,8 +208,8 @@ var KIT = (function () {
   /* ---------- Проверка ----------
      model: { title, parts:[{id, part, color, pos:[x,y,z], rot}], steps:[{text, parts:[id…]}] } */
   function validate(model, opts) {
-    GRID = !!(opts && opts.grid);
-    try { return check(model, !(opts && opts.steps === false)); } finally { GRID = false; }
+    GRID = !!(opts && opts.grid); FAST = !!(opts && opts.fast);   /* fast — без прокрутки механизма: когда надо перебрать много вариантов */
+    try { return check(model, !(opts && opts.steps === false)); } finally { GRID = FAST = false; }
   }
   function check(model, withSteps) {
     var errors = [], warns = [];
@@ -278,15 +278,15 @@ var KIT = (function () {
       if (!studs.length) return;
       sits.forEach(function (B) {
         if (A === B || B.part === '15535x') return;
-        var bot = B.g.bot != null ? B.g.bot : B.g.b[4], f = B.g.foot || [B.g.b[0], B.g.b[2], B.g.b[3], B.g.b[5]], n = 0, sd = null, at = [0, 0, 0];
+        var bot = B.g.bot != null ? B.g.bot : B.g.b[4], f = B.g.foot || [B.g.b[0], B.g.b[2], B.g.b[3], B.g.b[5]], n = 0, sd = null, at = [0, 0, 0], pts = [];
         studs.forEach(function (s) {
           var q = lp(B, s.p), d = ld(B, s.d);
-          if (d[1] < -0.99 && Math.abs(q[1] - bot) < 0.6 && (sd = s.d) && q[0] > f[0] + 4 && q[0] < f[2] - 4 && q[2] > f[1] + 4 && q[2] < f[3] - 4) { n++; at = add(at, s.p, 1); }
+          if (d[1] < -0.99 && Math.abs(q[1] - bot) < 0.6 && (sd = s.d) && q[0] > f[0] + 4 && q[0] < f[2] - 4 && q[2] > f[1] + 4 && q[2] < f[3] - 4) { n++; at = add(at, s.p, 1); pts.push(s.p); }
         });
         (B.g.feet || []).forEach(function (e) {   /* второй уровень снизу: боковые полки хаба */
-          studs.forEach(function (s) { var q = lp(B, s.p), d = ld(B, s.d); if (d[1] < -0.99 && Math.abs(q[1] - e[0]) < 0.6 && (sd = s.d) && q[0] > e[1] + 4 && q[0] < e[3] - 4 && q[2] > e[2] + 4 && q[2] < e[4] - 4) { n++; at = add(at, s.p, 1); } });
+          studs.forEach(function (s) { var q = lp(B, s.p), d = ld(B, s.d); if (d[1] < -0.99 && Math.abs(q[1] - e[0]) < 0.6 && (sd = s.d) && q[0] > e[1] + 4 && q[0] < e[3] - 4 && q[2] > e[2] + 4 && q[2] < e[4] - 4) { n++; at = add(at, s.p, 1); pts.push(s.p); } });
         });
-        if (n) link(A, B, 'stud', { n: n, d: sd, at: [at[0] / n, at[1] / n, at[2] / n] });
+        if (n) link(A, B, 'stud', { n: n, d: sd, at: [at[0] / n, at[1] / n, at[2] / n], pts: pts });
       });
       /* поворотный круг */
       if (A.part === '60474') list.filter(function (T) { return T.part === '61485'; }).forEach(function (T) {
@@ -540,7 +540,7 @@ var KIT = (function () {
       if (!useful) err('Мотор крутит пустую ось: на ней нет ни шестерёнки, ни колеса, ни червяка.');
       var slow = info.driven.filter(function (d) { return d.names.length; }).map(function (d) { return Math.abs(d.speed); });
       if (slow.length) info.ratio = Math.min.apply(null, slow);
-      if (typeof PHYS !== 'undefined') {
+      if (typeof PHYS !== 'undefined' && !FAST) {
         var ph = PHYS.run({ list: list, links: links, rf: rf, base: base0, speed: speed, model: model, isLinked: isLinked, wp: wp, wd: wd, lp: lp, fmt: fmt, fdir: fdir, up: model.stand ? standPoint : null });
         ph.errors.forEach(err); warns = warns.concat(ph.warnings); info.moving = ph.info.moving; info.linked = ph.info.linked; info.phys = ph.info;
       }
@@ -583,7 +583,7 @@ var KIT = (function () {
       list.concat(flex).forEach(function (P) { if (!seen[P.id]) err('Деталь ' + P.label + ' не попала ни в один шаг.'); });
       Object.keys(subs).forEach(function (k) { if (subs[k] === 1) err('Узел «' + k + '» собран, но нет шага attach, который ставит его на модель.'); });
     }
-    return { ok: !errors.length, errors: errors, warnings: warns, info: info, links: links.length, graph: { list: list, links: links, byId: byId } };
+    return { ok: !errors.length, errors: errors, warnings: warns, info: info, links: links.length, graph: { list: list, links: links, byId: byId, body: typeof rf === 'function' ? list.map(function (P) { return rf(P.i); }) : null } };
   }
 
   /* ---------- Откуда вставлять новые детали ----------
