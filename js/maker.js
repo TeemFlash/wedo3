@@ -66,6 +66,29 @@ var MAKER = (function () {
       s = function (v) { return String(Math.round(v * 10) / 10).replace('.', ','); };
       return 'Пропорции: у настоящего длина : высота = ' + s(R.length / R.height) + ', у модели ' + s(l / h) + '; ширина : длина = ' + s(100 * R.width / R.length) + '%, у модели ' + s(100 * w / l) + '%.' + (far.length ? ' Заметно расходится: ' + far.join('; ') + '.' : ' Близко к настоящему.');
     }
+    /* Части, по которым модель узнают: какую долю длины, ширины или высоты всей модели занимает каждая.
+       Claude называет детали одной части похоже (neck1, neck2…), в ids — эти начала имён или имена деталей основы */
+    function owns(ids, id) { return ids.some(function (p) { return id === p || id === p + 'm' || (!/\d$/.test(p) && id.indexOf(p) === 0); }); }
+    function share(c, F) {
+      var ps = c.res.graph.list.filter(function (P) { return owns(F.ids, P.id); }), i = { length: 2, width: 0, height: 1 }[F.side], B = bounds(c), lo, hi;
+      if (T.base && T.base.stand && i) i = 3 - i;
+      if (!ps.length) return null;
+      lo = Math.min.apply(null, ps.map(function (P) { return P.bb[i]; })); hi = Math.max.apply(null, ps.map(function (P) { return P.bb[i + 3]; }));
+      return Math.round(100 * (hi - lo) / (B[i + 3] - B[i]));
+    }
+    var OF = { length: 'длины', width: 'ширины', height: 'высоты' };
+    function traits(c) {
+      var I = T.idea, s = [], v; if (!I || !c.res.graph) return '';
+      if (I.main) {
+        v = share(c, I.main);
+        s.push('Главная черта «' + I.main.name + '»: ' + (v == null ? 'деталей с именами на ' + I.main.ids.join(', ') + ' ещё нет.' : v + '% ' + OF[I.main.side] + ' модели, задумано ' + I.main.goal + '%.' + (v < I.main.goal * 0.85 ? ' Мало: её должно быть видно первой. Увеличь её или уменьши всё остальное.' : '')));
+      }
+      I.parts.forEach(function (F) {
+        v = share(c, F); if (v == null) return;
+        s.push(F.name + ' ' + v + '% ' + OF[F.side] + ', у настоящего ' + F.real + '%' + (v < F.real * 0.6 ? ' (мелко)' : v > F.real * 1.7 && v - F.real > 12 ? ' (слишком крупно)' : '') + '.');
+      });
+      return s.join(' ');
+    }
     function size(c) {
       if (!c.res.graph) return '';
       var b = bounds(c), x = r2((b[3] - b[0]) / 20), z = r2((b[5] - b[2]) / 20), h = (b[4] - b[1]) / 8, st = T.base && T.base.stand;
@@ -81,7 +104,9 @@ var MAKER = (function () {
     /* что модель делает на ходу: длина шага, наклон, размах тяг и рычагов */
     function motion(c) {
       var p = c.res.info && c.res.info.phys, s = []; if (!p) return '';
-      if (p.gait) s.push(p.gait.step > 15 ? 'идёт, за один круг ног проходит ' + r2(Math.round(p.gait.step / 2) / 10) + ' шипа и наклоняется до ' + Math.round(p.gait.tilt) + '°' + (p.gait.tilt > 12 ? ' (сильно качается: сдвинь вес к середине опоры или расширь ступни)' : '') : 'ноги или тяги двигаются, но сама модель на них с места не уходит');
+      var tyre = {}; T.parts.forEach(function (q) { if (/^(92402|2815|56891)$/.test(q.part)) tyre[q.id] = 1; });
+      if (((c.res.info.driven) || []).some(function (d) { return d.parts.some(function (id) { return tyre[id]; }); })) s.push('мотор крутит колёса с шинами, модель едет');
+      else if (p.gait) s.push(p.gait.step > 15 ? 'идёт, за один круг ног проходит ' + r2(Math.round(p.gait.step / 2) / 10) + ' шипа и наклоняется до ' + Math.round(p.gait.tilt) + '°' + (p.gait.tilt > 12 ? ' (сильно качается: сдвинь вес к середине опоры или расширь ступни)' : '') : 'ноги или тяги двигаются, но сама модель на них с места не уходит');
       (p.sway || []).filter(function (w) { return w.deg > 5; }).forEach(function (w) { s.push('качается на ' + w.deg + '°: ' + w.parts.slice(0, 5).join(', ') + (w.parts.length > 5 ? ' и ещё ' + (w.parts.length - 5) : '')); });
       return s.length ? 'На ходу: ' + s.join('; ') + '.' : '';
     }
@@ -94,6 +119,7 @@ var MAKER = (function () {
       if (!n && motion(c)) s.push(motion(c));
       s.push('Деталей: ' + T.parts.length + '. ' + size(c) + ' ' + bare(c));
       if (shape(c)) s.push(shape(c));
+      if (traits(c)) s.push(traits(c));
       var gone = stock(false); if (gone) s.push('В наборе кончились: ' + gone + '.');
       return s.join('\n');
     }
@@ -119,8 +145,12 @@ var MAKER = (function () {
     function start(t) {
       var m = typeof BASES !== 'undefined' && BASES.get(t.base), g;
       var real = t.real || {};
-      T.idea = { title: String(t.title || 'Модель').slice(0, 40), signs: (t.signs || []).slice(0, 8), alike: (t.alike || []).slice(0, 3), real: real.length > 0 && real.width > 0 && real.height > 0 ? { length: +real.length, width: +real.width, height: +real.height } : null }; T.base = m ? BASES.info(t.base) : null;
-      T.parts = []; T.swing = []; T.best = null; T.reviewed = false;
+      function part(F) {
+        var ids = ((F && F.ids) || []).map(String).filter(Boolean), v = +(F && F.real), g = +(F && F.goal);
+        return F && F.name && ids.length && OF[F.side] && v > 0 && v <= 100 ? { name: String(F.name), ids: ids, side: F.side, real: Math.round(v), goal: Math.round(g > 0 && g <= 100 ? g : v) } : null;
+      }
+      T.idea = { title: String(t.title || 'Модель').slice(0, 40), signs: (t.signs || []).slice(0, 8), alike: (t.alike || []).slice(0, 3), main: part(t.main), parts: (t.parts || []).map(part).filter(Boolean).slice(0, 6), roles: String(t.roles || ''), real: real.length > 0 && real.width > 0 && real.height > 0 ? { length: +real.length, width: +real.width, height: +real.height } : null }; T.base = m ? BASES.info(t.base) : null;
+      T.parts = []; T.swing = []; T.best = null; T.reviewed = false; T.asked = 0;
       if (!m) return { ok: false, text: 'Стол пустой. Первой деталью ставь основание рамы. Осталось в наборе: ' + stock(true) + '.', model: null, bad: [] };
       g = LIB.toGrid(m); g.steps.forEach(function (s) { s.parts.forEach(function (id) { var q = g.parts.filter(function (p) { return p.id === id; })[0]; q.unit = s.sub; T.parts.push(q); }); });
       /* хаб, мотор и прочее с именами, остальное b1, b2… — чтобы не путать с деталями Claude */
@@ -173,12 +203,16 @@ var MAKER = (function () {
       if (left > 1 && T.parts.length < FEW) return answer(c, ['Рано заканчивать: всего ' + T.parts.length + ' деталей. Обычно выходит 45–65, у шагающих до 110. Дострой форму и главные признаки.']);
       if (left > 1 && miss.length) return answer(c, ['Рано заканчивать, ты сам видишь, чего не хватает: ' + miss.map(function (s) { return s.sign + (s.fix ? ' (' + s.fix + ')' : ''); }).join('; ') + '. Исправь это через edit_model.']);
       if (left > 1 && t.silhouette_ok === false) return answer(c, ['Рано заканчивать: чёрный силуэт похож на «' + (t.silhouette || '?') + '», а не на «' + T.idea.title + '». Найди на силуэте место, которое сбивает (морда, шея, хвост, посадка тела), и перестрой его через edit_model.']);
+      if (left > 2 && T.idea.main && T.asked < 2) {   /* главная черта мельче, чем задумано; просим не больше двух раз */
+        var big = share(c, T.idea.main);
+        if (big == null || big < T.idea.main.goal * 0.75) { T.asked++; return answer(c, ['Рано заканчивать: главная черта «' + T.idea.main.name + '» ' + (big == null ? 'ещё не построена (или её детали названы не так, как в main.ids)' : 'занимает ' + big + '% ' + OF[T.idea.main.side] + ', а задумано ' + T.idea.main.goal + '%') + '. По ней модель узнают с первого взгляда.']); }
+      }
       if (left > 2 && !T.reviewed) {
         T.reviewed = true;
         var a = answer(c, []), spare = idle(c), num = T.parts.length, most = (T.base && T.base.many) || MANY; a.big = true;
         a.text = 'Проверка пройдена, но прежде чем отдать модель ребёнку, посмотри на неё ещё раз, крупно и строго, как покупатель в магазине игрушек.\nТы обещал: ' + T.idea.signs.join('; ') + '.\n' +
-          '1. Смотри сначала только на чёрные силуэты внизу картинки. Кто это? ' + (T.idea.alike.length ? 'Не похоже ли это на: ' + T.idea.alike.map(function (a) { return a.name + ' (отличие: ' + a.differ + ')'; }).join('; ') + '? ' : '') + 'Если силуэт можно спутать, перестрой то, что сбивает: цвет и глаза плохую форму не спасают.\n2. Верны ли пропорции рядом с настоящим: голова, тело, руки, ноги, хвост, посадка? ' + shape(c) + '\n3. Есть ли голые места, дыры, торчащие палки, случайные цвета, открытый белый хаб?\n4. Симметрична ли модель там, где должна быть?\n5. Интересно ли на неё смотреть, когда она работает? Что ещё, кроме колёс или ног, движется на ходу?\n' +
-          (spare.length ? '6. Лишние детали: ' + spare.join(', ') + '. Их почти не видно, и без них модель так же держится. Сними их, если они ничего не скрепляют для прочности.\n' : '') +
+          '1. Смотри сначала только на чёрные силуэты внизу картинки. Кто это? ' + (T.idea.alike.length ? 'Не похоже ли это на: ' + T.idea.alike.map(function (a) { return a.name + ' (отличие: ' + a.differ + ')'; }).join('; ') + '? ' : '') + 'Если силуэт можно спутать, перестрой то, что сбивает: цвет и глаза плохую форму не спасают.\n2. Верны ли пропорции рядом с настоящим: голова, тело, руки, ноги, хвост, посадка? ' + shape(c) + '\n3. ' + (T.idea.main ? 'Главная черта — ' + T.idea.main.name + '. Бросается ли она в глаза первой, раньше хаба и колёс? ' : '') + (T.idea.roles ? 'Ты обещал роли: ' + T.idea.roles + '. Видно ли это? ' : '') + 'У каждой крупной части свой цвет?\n4. Есть ли голые места, дыры, торчащие палки, случайные цвета, открытый белый хаб?\n5. Симметрична ли модель там, где должна быть?\n6. Интересно ли на неё смотреть, когда она работает? Что ещё, кроме колёс или ног, движется на ходу?\n' +
+          (spare.length ? '7. Лишние детали: ' + spare.join(', ') + '. Их почти не видно, и без них модель так же держится. Сними их, если они ничего не скрепляют для прочности.\n' : '') +
           (num > most ? 'Деталей ' + num + ' — это много. Замени мелкие детали крупными и сними то, что не меняет ни вид, ни движение, чтобы осталось не больше ' + most + '.\n' : '') +
           'Выбери 2–4 самых заметных недостатка, исправь их одним-двумя edit_model и снова вызови finish_model. ' + bare(c);
         return a;
@@ -186,6 +220,11 @@ var MAKER = (function () {
       return { ok: true, done: true, text: 'Готово.' };
     }
 
+    function ready() { var c = T.now; return { model: c.model, bad: [], stand: c.model.stand, big: true }; }
+    /* свежий взгляд: модель показали тому, кто не знает, что это. ok — узнал. Возвращает ответ для строящего Claude */
+    function doubt(v) {
+      return answer(check(), ['Рано заканчивать: модель показали тому, кто не знал, что это. ' + v.text + ' Перестрой то, что сбивает, и вызови finish_model снова.']);
+    }
     /* то, что получит ребёнок: последняя модель, прошедшая проверку */
     function result() {
       var b = T.best; if (!b) return null;
@@ -195,7 +234,7 @@ var MAKER = (function () {
       o.steps = ASM.steps(o, KIT.validate(o, { grid: true, steps: false })).steps;
       return { model: o, check: b.check, count: b.parts.length };
     }
-    return { start: start, edit: edit, finish: finish, result: result, table: T, stock: stock, line: line };
+    return { start: start, edit: edit, finish: finish, ready: ready, doubt: doubt, result: result, table: T, stock: stock, line: line };
   }
   return { create: create };
 })();

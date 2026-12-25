@@ -51,8 +51,10 @@ var ASM = (function () {
         for (i = left.length - 1; i > 0 && !found; i--) {
           it = left[i]; if (it.length > 1 || by[it[0]].t !== 'axle' && by[it[0]].t !== 'pin') continue;
           var g = groups(rest([it])).filter(function (c) { return c.indexOf(seed[0]) < 0; }), off = [].concat.apply([], g);
-          var with_ = left.filter(function (x) { return off.indexOf(x[0]) >= 0; });
-          if (!with_.length || with_.length > 4 || with_.some(function (x) { return x.length > 1 || ({ brick: 1 })[by[x[0]].t] && by[x[0]].boxes.length > 3; })) continue;
+          var with_ = left.filter(function (x) { return off.indexOf(x[0]) >= 0; }), whole = with_.filter(function (x) { return x.unit; });
+          /* на оси висит целый узел (кузов, крышка): его приставляют рукой, а ось с втулками вставляют сквозь него */
+          if (whole.length === 1 && path(whole[0], map(rest([it].concat(with_))))) with_.splice(with_.indexOf(whole[0]), 1); else whole = [];
+          if ((!with_.length && !whole.length) || with_.length > 4 || with_.some(function (x) { return x.length > 1 || ({ brick: 1 })[by[x[0]].t] && by[x[0]].boxes.length > 3; })) continue;
           var base = map(rest([it].concat(with_)));
           if (T.move([by[it[0]]], base)) found = [it].concat(with_);
         }

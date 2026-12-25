@@ -491,16 +491,17 @@ var KIT = (function () {
       list.forEach(function (P) { if (P.t !== 'pin' || !hinge[P.id]) return; P.inHoles.forEach(function (h) { if (h.type === 'f') crank[uf(h.P.i)] = 1; }); P.inHoles.forEach(function (h) { if (h.type !== 'f') starts.push(uf(h.P.i)); }); });
       function lead(b, from) {
         if (b === b0) return true;
-        if (seen[b]) return false; seen[b] = 1;
+        if (seen[b]) return seen[b] === 2; seen[b] = 1;   /* 2 — уже дошли до рамы: вторая тяга к тому же рычагу тоже на шарнире */
         var ok = false;
         Object.keys(edges).forEach(function (k) {
           var q = k.split('-').map(Number), n = q[0] === b ? q[1] : q[1] === b ? q[0] : -1; if (n < 0 || n === from || crank[n]) return;
           if (!lead(n, b)) return;
           ok = true; edges[k].forEach(function (P) { if (P.t !== 'pin') return; hinge[P.id] = 1; hold[P.id] = {}; P.inHoles.forEach(function (h) { if (uf(h.P.i) === n) hold[P.id][h.P.i] = 1; }); });
         });
+        if (ok) seen[b] = 2;
         return ok;
       }
-      starts.forEach(function (r) { if (r !== b0 && !crank[r]) lead(r, -1); });
+      starts.forEach(function (r) { if (r === b0 || crank[r]) return; Object.keys(seen).forEach(function (k) { if (seen[k] !== 2) delete seen[k]; }); lead(r, -1); });
       return hold;
     }
     var base0 = motors.length ? rf(motors[0].i) : -1;
