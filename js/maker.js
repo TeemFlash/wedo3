@@ -47,10 +47,28 @@ var MAKER = (function () {
       });
       return Object.keys(out).map(function (id) { return id + ' ' + out[id].join(', '); }).join('; ');
     }
-    function size(c) {
-      var b = [1e9, 1e9, 1e9, -1e9, -1e9, -1e9]; if (!c.res.graph) return '';
+    function bounds(c) {
+      var b = [1e9, 1e9, 1e9, -1e9, -1e9, -1e9];
       c.res.graph.list.forEach(function (P) { for (var i = 0; i < 3; i++) { b[i] = Math.min(b[i], P.bb[i]); b[i + 3] = Math.max(b[i + 3], P.bb[i + 3]); } });
-      var x = r2((b[3] - b[0]) / 20), z = r2((b[5] - b[2]) / 20), h = (b[4] - b[1]) / 8, st = T.base && T.base.stand;
+      return b;
+    }
+    /* пропорции рядом с настоящими: длина к высоте и ширина к длине. Детали набора крупные, поэтому небольшая разница не ошибка */
+    function shape(c) {
+      var R = T.idea && T.idea.real, b, l, w, h, a, k, s, far = [];
+      if (!R || !c.res.graph) return '';
+      b = bounds(c); w = (b[3] - b[0]) / 20; l = (b[5] - b[2]) / 20; h = (b[4] - b[1]) / 20;
+      if (T.base && T.base.stand) { a = l; l = h; h = a; }
+      a = (l / h) / (R.length / R.height); k = (w / l) / (R.width / R.length);
+      if (a < 0.7) far.push('модель слишком короткая и высокая: удлини то, что у настоящего длинное, или опусти верх');
+      if (a > 1.45) far.push('модель слишком длинная и низкая: укороти её или подними верх');
+      if (k > 2.2) far.push('модель слишком широкая: сузь то, что торчит в стороны, или удлини тело');
+      if (k < 0.5) far.push('модель слишком узкая');
+      s = function (v) { return String(Math.round(v * 10) / 10).replace('.', ','); };
+      return 'Пропорции: у настоящего длина : высота = ' + s(R.length / R.height) + ', у модели ' + s(l / h) + '; ширина : длина = ' + s(100 * R.width / R.length) + '%, у модели ' + s(100 * w / l) + '%.' + (far.length ? ' Заметно расходится: ' + far.join('; ') + '.' : ' Близко к настоящему.');
+    }
+    function size(c) {
+      if (!c.res.graph) return '';
+      var b = bounds(c), x = r2((b[3] - b[0]) / 20), z = r2((b[5] - b[2]) / 20), h = (b[4] - b[1]) / 8, st = T.base && T.base.stand;
       return 'Занято: x от ' + r2(b[0] / 20) + ' до ' + r2(b[3] / 20) + ', z от ' + r2(b[2] / 20) + ' до ' + r2(b[5] / 20) + ', h от ' + r2(-b[4] / 8) + ' до ' + r2(-b[1] / 8) + '. Готовая модель: ширина ' + x + ', ' +
         (st ? 'рост ' + z + ', толщина ' + r2(h * 0.4) : 'длина ' + z + ', высота ' + r2(h * 0.4)) + ' (всё в шипах).';
     }
@@ -75,6 +93,7 @@ var MAKER = (function () {
       if (c.warnings.length) s.push('Замечания:\n- ' + c.warnings.join('\n- '));
       if (!n && motion(c)) s.push(motion(c));
       s.push('Деталей: ' + T.parts.length + '. ' + size(c) + ' ' + bare(c));
+      if (shape(c)) s.push(shape(c));
       var gone = stock(false); if (gone) s.push('В наборе кончились: ' + gone + '.');
       return s.join('\n');
     }
@@ -83,11 +102,12 @@ var MAKER = (function () {
     /* Лишние детали: снаружи их почти не видно, а без них модель так же держится и работает */
     function idle(c) {
       if (!c.res.graph || c.errors.length) return [];
-      var st = c.model.stand, cur = c.model.parts, out = [], n = c.res.warnings.length;
+      var st = c.model.stand, cur = c.model.parts, out = [], n = c.res.warnings.length, until = Date.now() + 8000;   /* большую модель проверяем не дольше 8 секунд */
       var views = [[20, 40], [20, 140], [20, 220], [20, 320], [-20, 40]].map(function (v) { return { lat: v[0], lon: v[1] }; });
       c.model.parts.filter(function (q) { var t = KIT.CAT[q.part].t; return (t === 'brick' || t === 'plate') && !/^(19071c01|21980|20844|20841)$/.test(q.part); }).map(function (q) {
         var v = 0; views.forEach(function (l) { if (v < 0.2) v = Math.max(v, ASM.shown(c.res, q.id, l, st)); }); return { q: q, v: v };
       }).filter(function (o) { return o.v < 0.2; }).sort(function (a, b) { return a.v - b.v; }).slice(0, 14).forEach(function (o) {
+        if (Date.now() > until) return;
         var m = {}, less = cur.filter(function (p) { return p !== o.q; }), r; for (var k in c.model) m[k] = c.model[k]; m.parts = less; m.steps = [];
         r = KIT.validate(m, { grid: true, steps: false });
         if (!r.errors.length && r.warnings.length <= n) { cur = less; out.push(o.q.id); }
@@ -98,7 +118,8 @@ var MAKER = (function () {
     /* ---------- Действия ---------- */
     function start(t) {
       var m = typeof BASES !== 'undefined' && BASES.get(t.base), g;
-      T.idea = { title: String(t.title || 'Модель').slice(0, 40), signs: (t.signs || []).slice(0, 8) }; T.base = m ? BASES.info(t.base) : null;
+      var real = t.real || {};
+      T.idea = { title: String(t.title || 'Модель').slice(0, 40), signs: (t.signs || []).slice(0, 8), alike: (t.alike || []).slice(0, 3), real: real.length > 0 && real.width > 0 && real.height > 0 ? { length: +real.length, width: +real.width, height: +real.height } : null }; T.base = m ? BASES.info(t.base) : null;
       T.parts = []; T.swing = []; T.best = null; T.reviewed = false;
       if (!m) return { ok: false, text: 'Стол пустой. Первой деталью ставь основание рамы. Осталось в наборе: ' + stock(true) + '.', model: null, bad: [] };
       g = LIB.toGrid(m); g.steps.forEach(function (s) { s.parts.forEach(function (id) { var q = g.parts.filter(function (p) { return p.id === id; })[0]; q.unit = s.sub; T.parts.push(q); }); });
@@ -149,13 +170,14 @@ var MAKER = (function () {
       var c = check(), miss = (t.signs || []).filter(function (s) { return !s.seen; });
       T.words = { how: t.how || '', program: t.program || '', blocks: t.blocks, look: t.look };
       if (c.errors.length) return answer(c, ['Закончить нельзя, пока есть ошибки.']);
-      if (left > 1 && T.parts.length < FEW) return answer(c, ['Рано заканчивать: всего ' + T.parts.length + ' деталей. Обычно выходит 45–65, у шагающих до 90. Дострой форму и главные признаки.']);
+      if (left > 1 && T.parts.length < FEW) return answer(c, ['Рано заканчивать: всего ' + T.parts.length + ' деталей. Обычно выходит 45–65, у шагающих до 110. Дострой форму и главные признаки.']);
       if (left > 1 && miss.length) return answer(c, ['Рано заканчивать, ты сам видишь, чего не хватает: ' + miss.map(function (s) { return s.sign + (s.fix ? ' (' + s.fix + ')' : ''); }).join('; ') + '. Исправь это через edit_model.']);
+      if (left > 1 && t.silhouette_ok === false) return answer(c, ['Рано заканчивать: чёрный силуэт похож на «' + (t.silhouette || '?') + '», а не на «' + T.idea.title + '». Найди на силуэте место, которое сбивает (морда, шея, хвост, посадка тела), и перестрой его через edit_model.']);
       if (left > 2 && !T.reviewed) {
         T.reviewed = true;
         var a = answer(c, []), spare = idle(c), num = T.parts.length, most = (T.base && T.base.many) || MANY; a.big = true;
         a.text = 'Проверка пройдена, но прежде чем отдать модель ребёнку, посмотри на неё ещё раз, крупно и строго, как покупатель в магазине игрушек.\nТы обещал: ' + T.idea.signs.join('; ') + '.\n' +
-          '1. Узнает ли это ребёнок без подписи? Что больше всего мешает?\n2. Верны ли пропорции: голова, тело, руки, ноги, хвост?\n3. Есть ли голые места, дыры, торчащие палки, случайные цвета, открытый белый хаб?\n4. Симметрична ли модель там, где должна быть?\n5. Интересно ли на неё смотреть, когда она работает? Что ещё, кроме колёс или ног, движется на ходу?\n' +
+          '1. Смотри сначала только на чёрные силуэты внизу картинки. Кто это? ' + (T.idea.alike.length ? 'Не похоже ли это на: ' + T.idea.alike.map(function (a) { return a.name + ' (отличие: ' + a.differ + ')'; }).join('; ') + '? ' : '') + 'Если силуэт можно спутать, перестрой то, что сбивает: цвет и глаза плохую форму не спасают.\n2. Верны ли пропорции рядом с настоящим: голова, тело, руки, ноги, хвост, посадка? ' + shape(c) + '\n3. Есть ли голые места, дыры, торчащие палки, случайные цвета, открытый белый хаб?\n4. Симметрична ли модель там, где должна быть?\n5. Интересно ли на неё смотреть, когда она работает? Что ещё, кроме колёс или ног, движется на ходу?\n' +
           (spare.length ? '6. Лишние детали: ' + spare.join(', ') + '. Их почти не видно, и без них модель так же держится. Сними их, если они ничего не скрепляют для прочности.\n' : '') +
           (num > most ? 'Деталей ' + num + ' — это много. Замени мелкие детали крупными и сними то, что не меняет ни вид, ни движение, чтобы осталось не больше ' + most + '.\n' : '') +
           'Выбери 2–4 самых заметных недостатка, исправь их одним-двумя edit_model и снова вызови finish_model. ' + bare(c);

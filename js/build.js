@@ -162,14 +162,14 @@
 
   /* ---------- Claude собирает модель ---------- */
   /* Модель на верстаке с четырёх сторон на одной картинке. a: { model, stand, bad, big }; виноватые детали розовые,
-     в углу каждого вида — куда идут x, z и h, чтобы Claude не путал стороны */
+     в углу каждого вида — куда идут x, z и h, чтобы Claude не путал стороны. Внизу два чёрных силуэта: по ним видно, похожа ли форма, даже без цвета */
   function picture(a) {
     var bad = {}; (a.bad || []).forEach(function (id) { bad[id] = 1; });
     var items = a.model.parts.map(function (q) { var m = q.pos.concat(KIT.parseRot(q.rot)); return { id: q.part, color: bad[q.id] ? 5 : q.color, m: a.stand ? KIT.stand(m) : m }; });
     var V = a.stand ? [['Спереди сбоку', 14, 32], ['Спереди', 6, 0], ['Сбоку', 6, 90], ['Сзади', 14, 212]] : [['Спереди сбоку', 20, 38], ['Спереди', 8, 0], ['Сбоку', 8, 90], ['Сзади сбоку', 24, 218]];
-    var w = a.big ? 800 : 620, h = a.big ? 720 : 540;
+    var w = a.big ? 800 : 620, h = a.big ? 720 : 540, low = a.big ? 420 : 300;
     return LD.loadAll(items.map(function (it) { return it.id; })).then(function (P) {
-      var c = document.createElement('canvas'), g = c.getContext('2d'); c.width = w * 2; c.height = h * 2;
+      var c = document.createElement('canvas'), g = c.getContext('2d'); c.width = w * 2; c.height = h * 2 + low;
       items = items.filter(function (it) { return P[it.id]; });
       g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
       V.forEach(function (v, i) {
@@ -185,6 +185,13 @@
           g.strokeStyle = g.fillStyle = ax[2]; g.lineWidth = 4; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x0 + dx * 32, y0 + dy * 32); g.stroke();
           g.font = '700 18px sans-serif'; g.textAlign = 'center'; g.fillText(ax[0], x0 + dx * 47, y0 + dy * 47);
         });
+      });
+      [['Силуэт сбоку', 90], ['Силуэт спереди', 0]].forEach(function (v, i) {
+        var im = LD.snapshot(items, P, { width: w, height: low - 34, lat: 2, lon: v[1], pad: 0.05 }), k = im.getContext('2d'), X = i * w, Y = h * 2;
+        k.globalCompositeOperation = 'source-in'; k.fillStyle = '#111'; k.fillRect(0, 0, im.width, im.height);
+        g.drawImage(im, X, Y + 34);
+        g.strokeStyle = '#c9d3df'; g.lineWidth = 2; g.strokeRect(X, Y, w, low);
+        g.fillStyle = '#1d2b3a'; g.font = '700 22px sans-serif'; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillText(v[0], X + 14, Y + 20);
       });
       return [c.toDataURL('image/jpeg', 0.86).split(',')[1]];
     });

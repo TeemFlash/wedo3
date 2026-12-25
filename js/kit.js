@@ -271,12 +271,12 @@ var KIT = (function () {
     }
     function isLinked(a, b) { return linked[a.i < b.i ? a.i + '-' + b.i : b.i + '-' + a.i]; }
     /* 1) шипы → низ другой детали; детали могут стоять и боком: сравниваем в координатах верхней детали */
-    var bricks = list.filter(function (P) { return P.t === 'brick'; });
+    var bricks = list.filter(function (P) { return P.t === 'brick'; }), sits = list.filter(function (P) { return P.t === 'brick' || P.t === 'rack'; });   /* рейка тоже надевается на шипы */
     bricks.forEach(function (A) {
       var studs = A.g.s.map(function (s) { return { p: wp(A, s[0], s[1], s[2]), d: wd(A, [0, -1, 0]) }; })
         .concat((A.g.s2 || []).map(function (s) { return { p: wp(A, s[0], s[1], s[2]), d: wd(A, [s[3], s[4], s[5]]) }; }));
       if (!studs.length) return;
-      bricks.forEach(function (B) {
+      sits.forEach(function (B) {
         if (A === B || B.part === '15535x') return;
         var bot = B.g.bot != null ? B.g.bot : B.g.b[4], f = B.g.foot || [B.g.b[0], B.g.b[2], B.g.b[3], B.g.b[5]], n = 0, sd = null, at = [0, 0, 0];
         studs.forEach(function (s) {
