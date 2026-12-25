@@ -482,7 +482,8 @@ var KIT = (function () {
       while (more) {   /* два штифта рядом держат жёстко — это одна деталь */
         more = false; edges = {};
         pins.concat(turns).forEach(function (P) {
-          var r = {}; P.inHoles.forEach(function (h) { if (P.t === 'pin' || h.type === 'r') r[uf(h.P.i)] = 1; }); r = Object.keys(r).map(Number).sort(function (x, y) { return x - y; });
+          var r = {}; P.inHoles.forEach(function (h) { if (P.t === 'pin' || h.type === 'r') r[uf(h.P.i)] = 1; }); if (P.t === 'axle') r[uf(P.i)] = 1;   /* ось в крестовом отверстии заодно со своей деталью */
+          r = Object.keys(r).map(Number).sort(function (x, y) { return x - y; });
           for (var x = 0; x < r.length; x++) for (var y = x + 1; y < r.length; y++) { var k = r[x] + '-' + r[y]; (edges[k] = edges[k] || []).push(P); }
         });
         Object.keys(edges).some(function (k) { var e = edges[k]; if (!e.some(function (P) { return !line(P, e[0]); })) return false; var q = k.split('-'); up[uf(+q[0])] = uf(+q[1]); return (more = true); });

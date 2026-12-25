@@ -1,5 +1,5 @@
 /* WeDo 3.0 — офлайн-режим: файлы приложения сохраняются на устройстве */
-var CACHE = 'wedo3-v17';
+var CACHE = 'wedo3-v18';
 var FILES = ['./', 'index.html', 'code.html', 'instructions.html', 'settings.html', 'css/home.css', 'js/book.js', 'js/instructions.js', 'js/settings.js', 'css/app.css', 'js/blocks.js', 'js/hub.js', 'js/engine.js', 'js/ui.js',
   'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png',
   'build.html', 'css/build.css', 'js/ldraw.js', 'js/render.js', 'js/models.js', 'js/library.js', 'js/pdf.js', 'js/build.js', 'js/kitgeo.js', 'js/phys.js', 'js/kit.js', 'js/bases.js', 'js/assemble.js', 'js/maker.js', 'js/ai.js', 'parts/CREDITS.txt'].concat(

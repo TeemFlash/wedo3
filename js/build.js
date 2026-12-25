@@ -41,7 +41,7 @@
   function renderOpts() {
     if (S.ai) {
       var a = S.ai, info = a.check || {};
-      $('#bopts').innerHTML = '<div class="bopt"><span class="bopt-l">Запрос</span><p class="bfile">' + esc(a.request) + '</p></div>' +
+      $('#bopts').innerHTML = '<div class="bopt"><span class="bopt-l">Запрос</span><p class="bfile">' + esc(a.request || 'То, что на фото') + '</p>' + (a.photo ? '<img class="bphoto" alt="Фото образца" src="' + a.photo.url + '">' : '') + '</div>' +
         '<div class="bopt"><span class="bopt-l">Как работает</span><p class="bfile">' + esc(a.model.how || '') + '</p></div>' +
         (info.warnings && info.warnings.length ? '<p class="bwarn">' + esc(info.warnings.slice(0, 2).join(' ')) + '</p>' : '') +
         '<div class="bchips"><button type="button" class="bchip" id="aiAgain">' + kicon('ai', 20) + ' Другой вариант</button></div>';
@@ -196,18 +196,40 @@
       return [c.toDataURL('image/jpeg', 0.86).split(',')[1]];
     });
   }
+  /* ---------- Фото образца: на что модель должна быть похожа ---------- */
+  var photo = null;   /* { data: jpeg в base64, url } */
+  function renderPhoto() {
+    $('#askPhoto').innerHTML = photo ? '<div class="photo-on"><img alt="Фото образца" src="' + photo.url + '"><span>Claude построит модель похожей на это фото<button type="button" class="linkbtn" id="photoOff">Убрать фото</button></span></div>' :
+      '<button type="button" class="photo-add" id="photoAdd">' + W.icon('camera', 26) + '<span>Добавить фото: на что должно быть похоже</span></button>';
+  }
+  /* уменьшаем до 1280 точек и сохраняем заново: так быстрее, дешевле, и в файле не остаётся места съёмки */
+  function takePhoto(file) {
+    if (!file) return;
+    var url = URL.createObjectURL(file), im = new Image();
+    im.onload = function () {
+      var k = Math.min(1, 1280 / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement('canvas'), g = c.getContext('2d');
+      c.width = Math.max(1, Math.round(im.naturalWidth * k)); c.height = Math.max(1, Math.round(im.naturalHeight * k));
+      g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+      var d = c.toDataURL('image/jpeg', 0.86); photo = { url: d, data: d.split(',')[1] }; renderPhoto();
+      $('#askHint').classList.remove('warn');
+      $('#askHint').innerHTML = AI.hasKey() ? 'Фото есть. Напиши, что это, или сразу нажми стрелку. Фото уйдёт только в Claude.' : 'Собрать по фото может только Claude. Добавь его ключ в <a href="settings.html">Настройках</a>.';
+    };
+    im.onerror = function () { URL.revokeObjectURL(url); toast('Этот файл не открылся как фото. Попробуй JPG или PNG.', 4000); };
+    im.src = url;
+  }
+
   var aiCtl = null;
-  function askClaude(text) {
+  function askClaude(text, shot) {
     if (aiCtl) aiCtl.abort();
     var ctl = aiCtl = new AbortController(), token = ++S.token;
     clearPages();
     $('.ask-go').disabled = true;
-    $('#askHint').innerHTML = 'Claude собирает «' + esc(text) + '». Он строит по частям и смотрит на каждую. По оценке это 5–15 минут, не закрывай страницу. <button type="button" class="linkbtn" id="aiStop">Остановить</button>';
+    $('#askHint').innerHTML = 'Claude собирает ' + (text ? '«' + esc(text) + '»' + (shot ? ' по фото' : '') : 'то, что на фото') + '. Он строит по частям и смотрит на каждую. По оценке это 5–15 минут, не закрывай страницу. <button type="button" class="linkbtn" id="aiStop">Остановить</button>';
     $('#askHint').classList.remove('warn');
     var done = function () { if (aiCtl === ctl) aiCtl = null; $('.ask-go').disabled = false; };
-    AI.generate(text, { signal: ctl.signal, picture: picture, onStatus: function (t) { if (token === S.token) setStatus(t, true); } }).then(function (r) {
+    AI.generate(text, { signal: ctl.signal, photo: shot ? shot.data : '', picture: picture, onStatus: function (t) { if (token === S.token) setStatus(t, true); } }).then(function (r) {
       done(); if (token !== S.token) return;
-      S.ai = { model: r.model, check: r.check, request: text }; S.imported = null;
+      S.ai = { model: r.model, check: r.check, request: text, photo: shot || null }; S.imported = null;
       var min = Math.max(1, Math.round(r.seconds / 60));
       $('#askHint').textContent = (r.unfinished ? r.unfinished + ' Показываю последний вариант, который прошёл проверку сайта.' :
         'Claude собрал модель за ' + min + ' ' + BOOK.plural(min, 'минуту', 'минуты', 'минут') + ', и она прошла проверку сайта.');
@@ -248,10 +270,32 @@
     if (AI.hasKey()) $('#askText').placeholder = 'например: дракон, который машет хвостом';
     $('#askHint').addEventListener('click', function (e) { if (e.target.id === 'aiStop' && aiCtl) { aiCtl.abort(); S.token++; aiCtl = null; $('.ask-go').disabled = false; setStatus('', false); $('#askHint').textContent = 'Остановлено.'; } });
 
+    renderPhoto();
+    $('#askPhoto').addEventListener('click', function (e) {
+      if (e.target.closest('#photoAdd')) $('#photoFile').click();
+      if (e.target.closest('#photoOff')) { photo = null; renderPhoto(); $('#askHint').innerHTML = askHint(); }
+    });
+    $('#photoFile').addEventListener('change', function () { takePhoto(this.files[0]); this.value = ''; });
+    document.addEventListener('paste', function (e) {
+      var f = Array.prototype.filter.call((e.clipboardData && e.clipboardData.files) || [], function (x) { return /^image\//.test(x.type); })[0]; if (f) { e.preventDefault(); takePhoto(f); }
+    });
+    $('#askHint').addEventListener('click', function (e) {
+      if (e.target.id === 'withPhoto') $('#photoFile').click();
+      if (e.target.id === 'noPhoto') { var t = $('#askText').value.trim(); if (t) askClaude(t, null); }
+    });
+
     $('#ask').addEventListener('submit', function (e) {
       e.preventDefault();
-      var t = $('#askText').value.trim(); if (!t) return;
-      if (AI.hasKey()) { askClaude(t); if (document.activeElement) document.activeElement.blur(); return; }
+      var t = $('#askText').value.trim(); if (!t && !photo) return;
+      if (AI.hasKey()) {
+        if (document.activeElement) document.activeElement.blur();
+        if (photo) { askClaude(t, photo); return; }
+        /* сначала просим фото: по нему форма получается точнее, чем по одному слову */
+        $('#askHint').classList.remove('warn');
+        $('#askHint').innerHTML = 'Есть фото, на что должно быть похоже? С ним форма и цвета выйдут точнее. <span class="bchips"><button type="button" class="bchip on" id="withPhoto">Добавить фото</button><button type="button" class="bchip" id="noPhoto">Собрать без фото</button></span>';
+        return;
+      }
+      if (!t) { $('#askHint').innerHTML = 'Собрать по фото может только Claude. Добавь его ключ в <a href="settings.html">Настройках</a>.'; $('#askHint').classList.add('warn'); return; }
       var dist = !/без\s+(датчик|сенсор)/i.test(t), hint = $('#askHint'), key = LIB.find(t), r = key ? null : MODELS.parseRequest(t);
       if (r && r.kind !== 'bench') { r = null; key = 'loco'; }
       if (!key && !r) {
@@ -273,7 +317,7 @@
       renderKinds(); renderOpts(); generate();
     });
     $('#bopts').addEventListener('click', function (e) {
-      if (e.target.closest('#aiAgain') && S.ai) { askClaude(S.ai.request + ' (другой вариант, не такой, как раньше)'); return; }
+      if (e.target.closest('#aiAgain') && S.ai) { askClaude(S.ai.request.replace(/ ?\(другой вариант.*$/, '') + ' (другой вариант, не такой, как раньше)', S.ai.photo); return; }
       var tg = e.target.closest('[data-toggle]');
       if (e.target.closest('[data-key]') && b0(e)) delete S.opts.title;
       if (tg) { var key = tg.dataset.toggle; S.opts[key] = S.lib ? !S.opts[key] : !curOpts()[key]; renderOpts(); regen(); return; }
