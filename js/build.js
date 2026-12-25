@@ -44,7 +44,7 @@
       $('#bopts').innerHTML = '<div class="bopt"><span class="bopt-l">Запрос</span><p class="bfile">' + esc(a.request || 'То, что на фото') + '</p>' + (a.photo ? '<img class="bphoto" alt="Фото образца" src="' + a.photo.url + '">' : '') + '</div>' +
         '<div class="bopt"><span class="bopt-l">Как работает</span><p class="bfile">' + esc(a.model.how || '') + '</p></div>' +
         (info.warnings && info.warnings.length ? '<p class="bwarn">' + esc(info.warnings.slice(0, 2).join(' ')) + '</p>' : '') +
-        '<div class="bchips"><button type="button" class="bchip" id="aiAgain">' + kicon('ai', 20) + ' Другой вариант</button></div>';
+        '<div class="bchips"><button type="button" class="bchip" id="aiAgain">' + kicon('ai', 20) + ' Другой вариант</button></div>' + handsHtml();
       return;
     }
     if (S.imported) {
@@ -55,7 +55,7 @@
       var d = LIB.info(S.lib), on = !!S.opts.dist;
       $('#bopts').innerHTML = '<div class="bopt"><span class="bopt-l">' + esc(d.title) + '</span><p class="bfile">' + esc(d.about) + '</p></div>' +
         '<div class="bopt"><span class="bopt-l">Электроника</span><div class="bchips"><span class="bchip fixed">Смартхаб</span><span class="bchip fixed">Мотор</span>' +
-        (d.sensors.length ? '<button type="button" class="bchip tog' + (on ? ' on' : '') + '" aria-pressed="' + on + '" data-toggle="dist"><i class="tick">' + (on ? W.icon('check', 18) : '') + '</i>Датчик расстояния</button>' : '') + '</div></div>';
+        (d.sensors.length ? '<button type="button" class="bchip tog' + (on ? ' on' : '') + '" aria-pressed="' + on + '" data-toggle="dist"><i class="tick">' + (on ? W.icon('check', 18) : '') + '</i>Датчик расстояния</button>' : '') + '</div></div>' + handsHtml();
       return;
     }
     var k = MODELS.kind(S.kind), o = curOpts();
@@ -78,6 +78,43 @@
       }
       return '<div class="bopt"><span class="bopt-l">' + op.label + '</span>' + body + '</div>';
     }).join('');
+  }
+  /* ---------- Прочность и что было в руках у ребёнка ----------
+     Расчёт — только оценка. Поэтому спрашиваем, что стало с моделью на деле: ответ уходит в память генератора (js/know.js) */
+  var H = null;   /* что ответили про эту модель: null, 'ask' — выбирают, что отвалилось, или готовый текст */
+  function hands() { return S.ai ? { title: S.ai.model.title, strong: S.ai.model.strong, weak: S.ai.weak } : S.lib ? { title: LIB.info(S.lib).title, strong: LIB.info(S.lib).strong, weak: LIB.info(S.lib).weak } : null; }
+  function handsModel() { return S.ai ? S.ai.model : LIB.get(S.lib, { dist: !!S.opts.dist }); }
+  /* крупные части модели, которые ребёнок назовёт сам: голова, хвост, колесо. У готовых моделей их знает zone в js/lib/*.js, у моделей Claude — верстак */
+  function zones(m) {
+    var out = [], by = {}, sub = {}, d = S.ai ? null : LIB.info(S.lib);
+    m.steps.forEach(function (s) { s.parts.forEach(function (id) { sub[id] = s.sub || ''; }); });
+    m.parts.forEach(function (q) {
+      var n = q.on ? '' : q.zone || (d && d.zone ? d.zone(q.part, q.pos[0] / 20, q.pos[2] / 20, -q.pos[1] / 8, sub[q.id]) : '') || sub[q.id]; if (!n) return;
+      if (!by[n]) out.push(by[n] = { name: n, ids: {} }); by[n].ids[q.id] = 1;
+    });
+    return out;
+  }
+  function handsHtml() {
+    var h = hands(), b; if (!h) return '';
+    if (H === 'ask') b = '<p class="bfile">Что отвалилось?</p><div class="bchips">' + zones(handsModel()).map(function (u, i) { return '<button type="button" class="bchip" data-broke="' + i + '">' + esc(u.name) + '</button>'; }).join('') + '<button type="button" class="bchip" data-broke="-1">Другая деталь</button><button type="button" class="bchip" data-hands="back">Отмена</button></div>';
+    else if (H) b = '<p class="bfile">' + esc(H) + '</p>';
+    else b = '<div class="bchips"><button type="button" class="bchip" data-hands="fine">Держится крепко</button><button type="button" class="bchip" data-hands="broke">Что-то отвалилось</button>' + (S.ai ? '<button type="button" class="bchip" data-hands="like">Нравится, запомни</button>' : '') + '</div>';
+    return (h.strong ? '<div class="bopt"><span class="bopt-l">Прочность</span><div class="firm" role="img" aria-label="Прочность ' + h.strong + ' из 100"><i style="width:' + h.strong + '%"></i></div><p class="bfile">' + h.strong + ' из 100 по расчёту.' + (h.weak ? ' ' + esc(h.weak) : '') + '</p></div>' : '') +
+      '<div class="bopt"><span class="bopt-l">Уже собрали из деталей?</span>' + b + '</div>';
+  }
+  function handsClick(b) {
+    var h = hands(), v = b.dataset.hands, m, u, part, sum; if (!h) return;
+    if (v === 'broke') H = 'ask';
+    else if (v === 'back') H = null;
+    else if (v === 'fine') { KNOW.fine(); H = 'Отлично, запомнил: так держится хорошо.'; }
+    else if (v === 'like') { KNOW.like({ title: h.title, ask: S.ai.request, base: S.ai.base, strong: h.strong, rows: S.ai.rows }); H = 'Запомнил. Следующие модели Claude будет делать с оглядкой на эту.'; }
+    else {
+      m = handsModel(); u = zones(m)[+b.dataset.broke]; part = u ? function (q) { return u.ids[q.id]; } : null;
+      try { sum = part && KNOW.grip(m, part); } catch (e) { sum = null; }
+      KNOW.broke({ title: h.title, what: u ? u.name.toLowerCase() : 'мелкая деталь', sum: sum || (u ? {} : { stud: 1 }) });
+      H = 'Запомнил' + (sum && KNOW.said(sum) ? ': ' + u.name.toLowerCase() + ' держится ' + KNOW.said(sum) + ', и на деле этого мало' : '') + '. Следующие модели проверю строже.';
+    }
+    renderOpts();
   }
   function electroHint(o) {
     var t = MODELS.devices(o) > 2 ? 'У хаба два порта: мотор работает с одним датчиком, второй подключай вместо первого.' : '';
@@ -144,7 +181,7 @@
       f.text().then(function (txt) {
         var m = LD.parseModel(txt);
         if (!m.items.length) throw new Error('empty');
-        S.imported = { name: f.name, ldr: txt, items: m.items }; S.ai = null;
+        S.imported = { name: f.name, ldr: txt, items: m.items }; S.ai = null; H = null;
         renderKinds(); renderOpts(); generate();
         toast('Модель открыта. Детали, которых нет в наборе, загрузятся из библиотеки LDraw', 4000);
       }).catch(function () { toast('Это не похоже на файл LDraw (.ldr или .mpd)', 3500); });
@@ -155,7 +192,7 @@
   /* ---------- Случайная модель ---------- */
   function pick(a) { return a[Math.floor(Math.random() * a.length)]; }
   function randomModel() {
-    S.imported = null; S.ai = null;
+    S.imported = null; S.ai = null; H = null;
     S.lib = pick(LIB.all().filter(function (d) { return d.key !== S.lib; })).key; S.opts = { dist: Math.random() < 0.7 };
     renderKinds(); renderOpts(); generate();
   }
@@ -229,10 +266,10 @@
     var done = function () { if (aiCtl === ctl) aiCtl = null; $('.ask-go').disabled = false; };
     AI.generate(text, { signal: ctl.signal, photo: shot ? shot.data : '', picture: picture, onStatus: function (t) { if (token === S.token) setStatus(t, true); } }).then(function (r) {
       done(); if (token !== S.token) return;
-      S.ai = { model: r.model, check: r.check, request: text, photo: shot || null }; S.imported = null;
+      S.ai = { model: r.model, check: r.check, request: text, photo: shot || null, base: r.base, rows: r.rows, weak: frail(r) }; S.imported = null; H = null;
       var min = Math.max(1, Math.round(r.seconds / 60));
       $('#askHint').textContent = (r.unfinished ? r.unfinished + ' Показываю последний вариант, который прошёл проверку сайта.' :
-        'Claude собрал модель за ' + min + ' ' + BOOK.plural(min, 'минуту', 'минуты', 'минут') + ', и она прошла проверку сайта.');
+        'Claude собрал модель за ' + min + ' ' + BOOK.plural(min, 'минуту', 'минуты', 'минут') + ', и она прошла проверку сайта.') + (r.added && r.added.length ? ' Слабые места сайт укрепил сам.' : '');
       $('#askHint').classList.toggle('warn', !!r.unfinished);
       renderKinds(); renderOpts(); generate();
     }, function (e) {
@@ -241,8 +278,16 @@
       $('#askHint').textContent = (e && e.message) || String(e); $('#askHint').classList.add('warn');
     });
   }
+  /* самое слабое место модели от Claude — словами для взрослого рядом */
+  function frail(r) {
+    var w = r.strong && r.strong.weak.filter(function (x) { return x.v < 0.6; })[0]; if (!w) return '';
+    var unit = {}; r.model.parts.forEach(function (q) { unit[q.id] = q.unit; });
+    function name(P) { return MODELS.name(P.part).toLowerCase() + (unit[P.id] ? ' («' + unit[P.id] + '»)' : ''); }
+    function whom(P) { return name(P).replace(/ая(?= )/g, 'ую').replace(/(пластин|балк|плитк|рейк|рамк|антенн|дуг|опор|втулк|шестерёнк|катушк|стойк|шин)а(?= |$)/, '$1у'); }   /* «круглая пластина 4×4» → «круглую пластину 4×4» */
+    return 'Слабое место: ' + STRONG.say(w, name, r.strong.run.weight, whom);
+  }
   function askHint() {
-    return AI.hasKey() ? 'Напиши, что собрать. Claude придумает модель из набора WeDo 2.0 и инструкцию к ней.' :
+    return AI.hasKey() ? 'Напиши, что собрать. Claude придумает модель из набора ' + SETS.cur.name.replace('LEGO Education ', '') + ' и инструкцию к ней.' :
       'Напиши словами или выбери модель ниже. Чтобы собирать что угодно, добавь ключ Claude в <a href="settings.html">Настройках</a>.';
   }
 
@@ -303,7 +348,7 @@
         hint.classList.add('warn'); return;
       }
       hint.classList.remove('warn');
-      S.imported = null; S.ai = null;
+      S.imported = null; S.ai = null; H = null;
       if (key) { S.lib = key; S.opts = { dist: dist }; hint.textContent = 'Ближе всего к запросу — «' + LIB.info(key).title + '»' + (!LIB.info(key).sensors.length ? '.' : dist ? ' с датчиком расстояния.' : ' без датчиков.'); }
       else { S.lib = null; S.kind = r.kind; S.opts = r.opts; hint.textContent = 'Собираю учебный стенд: ' + MODELS.describe(r.kind, MODELS.build(r.kind, r.opts).opts) + '.'; }
       renderKinds(); renderOpts(); generate();
@@ -313,11 +358,12 @@
       var b = e.target.closest('[data-kind], [data-lib]'); if (!b) return;
       var lib = b.dataset.lib || null;
       if (lib === S.lib && !S.imported && !S.ai) return;
-      S.imported = null; S.ai = null; S.lib = lib; S.opts = lib ? { dist: true } : {};
+      S.imported = null; S.ai = null; H = null; S.lib = lib; S.opts = lib ? { dist: true } : {};
       renderKinds(); renderOpts(); generate();
     });
     $('#bopts').addEventListener('click', function (e) {
       if (e.target.closest('#aiAgain') && S.ai) { askClaude(S.ai.request.replace(/ ?\(другой вариант.*$/, '') + ' (другой вариант, не такой, как раньше)', S.ai.photo); return; }
+      var hb = e.target.closest('[data-hands], [data-broke]'); if (hb) { handsClick(hb); return; }
       var tg = e.target.closest('[data-toggle]');
       if (e.target.closest('[data-key]') && b0(e)) delete S.opts.title;
       if (tg) { var key = tg.dataset.toggle; S.opts[key] = S.lib ? !S.opts[key] : !curOpts()[key]; renderOpts(); regen(); return; }

@@ -4,22 +4,56 @@
    Верстак помнит последнюю модель, которая прошла проверку: её и получит ребёнок, даже если Claude не успеет закончить. */
 var MAKER = (function () {
   'use strict';
-  var FEW = 42, MANY = 75;   /* меньше — это ещё не модель, а механизм; больше — ребёнку долго и скучно собирать. У шагающих основ свой предел: много деталей уходит на ноги */
+  var FEW = SETS.cur.few, MANY = SETS.cur.many;   /* меньше — это ещё не модель, а механизм; больше — ребёнку долго и скучно собирать. У шагающих основ свой предел: много деталей уходит на ноги */
+  var FIRM = 0.5, GOOD = 80;   /* модель принимаем, если самое слабое место держит хотя бы половину нормы (js/strong.js), а в целом не меньше 80 из 100 */
+
+  /* Укрепить без Claude: для каждого слабого места js/brace.js ищет деталь из остатка набора, которая свяжет отпадающую часть с остальными.
+     parts — детали в сетке, build(parts) → модель. Берём только то, после чего модель проходит всю проверку, становится крепче и не меняется на вид:
+     ничего не заменяем, а новую деталь должны почти закрывать соседи. Заметная деталь лучше поломки, только если место совсем слабое */
+  function seen(r, id, stand) { return Math.max.apply(null, [38, 142, 218, 322].map(function (lon) { return ASM.shown(r, id, { lat: 20, lon: lon }, stand); })); }
+  /* из двух одинаково крепких выбираем деталь поменьше: она меньше торчит и меняет вид */
+  function worth(o) { return Math.min(1, o.low) - o.add.concat(o.two || []).reduce(function (a, q) { var g = KIT.G[q.part].b; return a + 0.03 + 0.02 * (g[3] - g[0]) * (g[5] - g[2]) / 400; }, 0); }
+  function pain(c) { return c.weak.reduce(function (a, w) { return a + 1 - w.v; }, 0); }   /* сколько всего не хватает слабым местам: заметно и тогда, когда укрепили одну ногу из четырёх */
+  function harden(parts, build, opts) {
+    opts = opts || {}; var until = Date.now() + (opts.time || 12000), added = [], skip = {}, aim = opts.aim || 0.6, n, m = build(parts), r = KIT.validate(m, { grid: true, steps: false }), c;
+    if (r.errors.length || !r.graph) return { parts: parts, added: added, strong: null };
+    c = STRONG.check(r, { time: 3000 }); var first = c, warned = r.warnings.length, stuck = ASM.steps(m, r).forced.length;
+    for (n = 0; n < (opts.steps || 6) && Date.now() < until; n++) {
+      var S = c.weak.filter(function (w) { return w.v < aim && !skip[w.L.a.id + '-' + w.L.b.id]; })[0]; if (!S) break;
+      if (Date.now() > until - 500) break;
+      var done = BRACE.ideas(m, r, S, { time: 2500, id: 'fix' + (n + 1), tries: 16, noswap: true }).sort(function (a, b) { return worth(b) - worth(a); }).slice(0, 4).some(function (o) {
+        if (Date.now() > until) return false;
+        var twin = null, near = parts.filter(function (q) { return q.id === S.L.a.id || q.id === S.L.b.id; })[0], unit = near ? near.unit || '' : '';
+        if (o.two) { twin = {}; for (var k in o.two) twin[k] = o.two[k]; twin.id = o.add[0].id + 'm'; }
+        return (twin ? [twin, null] : [null]).some(function (t) {   /* сначала с зеркальной парой, не вышло — одну */
+          var adds = o.add.concat(t ? [t] : []).map(function (q) { var w = {}; for (var k in q) w[k] = q[k]; w.unit = unit; return w; });
+          var next = parts.filter(function (q) { return o.remove.indexOf(q.id) < 0; }).concat(adds), m2 = build(next), r2 = m2.bad && m2.bad.length ? null : KIT.validate(m2, { grid: true, steps: false });
+          if (!r2 || r2.errors.length || r2.warnings.length > warned || ASM.steps(m2, r2).forced.length > stuck || adds.some(function (q) { return seen(r2, q.id, m2.stand) > (S.v < 0.4 ? 1 : 0.45); })) return false;
+          var c2 = STRONG.check(r2, { time: 3000 }); if (c2.score < c.score || (c2.score === c.score && pain(c2) > pain(c) - 0.05)) return false;
+          parts = next; m = m2; r = r2; c = c2; added.push({ add: adds, remove: o.remove }); return true;
+        });
+      });
+      if (!done) skip[S.L.a.id + '-' + S.L.b.id] = 1;
+    }
+    if (c.run.cut) c = STRONG.check(r, { time: 20000 });   /* этот балл увидит ребёнок: считаем до конца */
+    return { parts: parts, added: added, strong: c, was: first };
+  }
 
   function create(photo) {   /* photo — у Claude есть снимок, с которым сравнивать */
-    var T = { idea: null, parts: [], swing: [], best: null, now: null, reviewed: false, edits: 0 };
+    var T = { idea: null, parts: [], swing: [], best: null, now: null, reviewed: false, edits: 0, asked: 0, frail: 0, soft: '', lessons: [], diary: KNOW.diary() };
     function find(id) { return T.parts.filter(function (q) { return q.id === id; })[0]; }
     function names(k) { return KIT.COLOR_NAMES[k] || k; }
 
     /* ---------- Проверка того, что на столе ---------- */
-    function build() {
-      return LIB.fromGrid({ title: T.idea.title, parts: T.parts, swing: T.swing, steps: [], look: { lat: 24, lon: 40 } });
+    function build(parts) {
+      var m = LIB.fromGrid({ title: T.idea.title, parts: parts || T.parts, swing: T.swing, steps: [], look: { lat: 24, lon: 40 } }), unit = {};
+      m.stand = !!(T.base && T.base.stand);
+      (parts || T.parts).forEach(function (q) { unit[q.id] = q.unit || ''; });
+      m.parts.forEach(function (q) { q.unit = unit[q.id]; });
+      return m;
     }
     function check() {
       var m = build(), r, bad = {};
-      m.stand = !!(T.base && T.base.stand);
-      var unit = {}; T.parts.forEach(function (q) { unit[q.id] = q.unit || ''; });
-      m.parts.forEach(function (q) { q.unit = unit[q.id]; });
       if (m.bad.length) r = { errors: m.bad, warnings: [] };
       else r = KIT.validate(m, { grid: true, steps: false });
       var c = { model: m, res: r, errors: r.errors.slice(), warnings: r.warnings.slice() };
@@ -29,7 +63,7 @@ var MAKER = (function () {
       }
       c.errors.concat(c.warnings).forEach(function (e) { e = e.replace(/рядом под ней: .*$/, ''); T.parts.forEach(function (q) { if (e.length < 900 && new RegExp('(^|[^\\wА-Яа-я-])' + q.id.replace(/[^\w]/g, '\\$&') + '(?![\\wА-Яа-я-])').test(e)) bad[q.id] = 1; }); });
       c.bad = c.errors.length ? Object.keys(bad) : [];
-      T.now = c;
+      T.now = c; T.diary.note(c.errors.concat(c.warnings));
       if (!c.errors.length && T.parts.length) T.best = { model: m, parts: T.parts.map(copy), swing: T.swing.slice(), check: { errors: [], warnings: c.warnings } };
       return c;
     }
@@ -97,9 +131,24 @@ var MAKER = (function () {
     }
     function bare(c) {   /* белый хаб бросается в глаза — считаем, сколько его видно */
       if (!c.res.graph) return '';
-      var hub = T.parts.filter(function (q) { return q.part === '19071c01'; })[0]; if (!hub) return '';
+      var hub = T.parts.filter(function (q) { return SETS.is(q.part, 'hub'); })[0]; if (!hub) return '';
       var s = Math.round(100 * Math.max(ASM.shown(c.res, hub.id, { lat: 20, lon: 35 }, c.model.stand), ASM.shown(c.res, hub.id, { lat: 20, lon: 325 }, c.model.stand)));
       return s > 45 ? 'Хаб открыт на ' + s + '%: бросается в глаза белая коробка. Закрой его бока и верх (кроме кнопки и места перед разъёмами) деталями в цвет модели.' : 'Хаб открыт на ' + s + '%.';
+    }
+    /* Прочность в руках ребёнка (js/strong.js): балл, слабые места словами и, если просят, чем их укрепить */
+    function strong(c) {
+      if (c.errors.length || !c.res.graph) return null;
+      return c.strong || (c.strong = STRONG.check(c.res, { time: 6000 }));
+    }
+    function called(P) { return P.id + ' (' + P.part + ')'; }
+    function brace(c, S) {
+      var o = BRACE.ideas(c.model, c.res, S, { time: 3000, tries: 20 })[0]; if (!o) return ' Свободной детали, которая это скрепит, сайт не нашёл: перестрой место, чтобы часть заходила на соседей хотя бы на 4 шипа, или замени деталь более длинной.';
+      return ' Проверено сайтом, поможет: ' + (o.remove.length ? 'вместо ' + o.remove.join(', ') + ' ' : '') + 'поставь ' + o.add.map(function (q) { return line(q).replace(/^\S+: /, ''); }).join('; ') + (o.two ? ' (и зеркальную пару, mirror = true)' : '') + ' — станет держать ' + (o.low >= 1 ? 'как надо' : 'в ' + r2(Math.round(10 * o.low / S.v) / 10) + ' раза больше') + '.';
+    }
+    function firm(c, deep) {
+      var s = strong(c), low; if (!s) return '';
+      low = s.weak.filter(function (w) { return w.v < 0.8; });
+      return 'Прочность в руках ребёнка: ' + s.score + ' из 100.' + (low.length ? ' Что сломается первым:\n' + low.slice(0, deep ? 4 : 2).map(function (w, i) { return '- ' + STRONG.say(w, called, s.run.weight) + (w.v < 0.6 && i < (deep ? 3 : 1) ? brace(c, w) : ''); }).join('\n') : ' Слабых мест нет.');
     }
     /* что модель делает на ходу: длина шага, наклон, размах тяг и рычагов */
     function motion(c) {
@@ -117,6 +166,7 @@ var MAKER = (function () {
       else s.push('Ошибок нет: модель держится, механизм крутится и ничего не задевает.');
       if (c.warnings.length) s.push('Замечания:\n- ' + c.warnings.join('\n- '));
       if (!n && motion(c)) s.push(motion(c));
+      if (!n) s.push(firm(c, c.deep));
       s.push('Деталей: ' + T.parts.length + '. ' + size(c) + ' ' + bare(c));
       if (shape(c)) s.push(shape(c));
       if (traits(c)) s.push(traits(c));
@@ -126,18 +176,20 @@ var MAKER = (function () {
     }
     function answer(c, notes, extra) { return { ok: !c.errors.length, text: report(c, notes || []) + (extra ? '\n' + extra : ''), model: c.model, bad: c.bad, stand: c.model.stand }; }
 
-    /* Лишние детали: снаружи их почти не видно, а без них модель так же держится и работает */
+    /* Лишние детали: снаружи их почти не видно, а без них модель так же работает и не становится слабее */
     function idle(c) {
       if (!c.res.graph || c.errors.length) return [];
-      var st = c.model.stand, cur = c.model.parts, out = [], n = c.res.warnings.length, until = Date.now() + 8000;   /* большую модель проверяем не дольше 8 секунд */
+      var st = c.model.stand, cur = c.model.parts, out = [], n = c.res.warnings.length, was = strong(c), until = Date.now() + 9000;   /* большую модель проверяем не дольше 8 секунд */
       var views = [[20, 40], [20, 140], [20, 220], [20, 320], [-20, 40]].map(function (v) { return { lat: v[0], lon: v[1] }; });
-      c.model.parts.filter(function (q) { var t = KIT.CAT[q.part].t; return (t === 'brick' || t === 'plate') && !/^(19071c01|21980|20844|20841)$/.test(q.part); }).map(function (q) {
+      c.model.parts.filter(function (q) { var t = KIT.CAT[q.part].t; return (t === 'brick' || t === 'plate') && !SETS.electric(q.part); }).map(function (q) {
         var v = 0; views.forEach(function (l) { if (v < 0.2) v = Math.max(v, ASM.shown(c.res, q.id, l, st)); }); return { q: q, v: v };
       }).filter(function (o) { return o.v < 0.2; }).sort(function (a, b) { return a.v - b.v; }).slice(0, 14).forEach(function (o) {
         if (Date.now() > until) return;
         var m = {}, less = cur.filter(function (p) { return p !== o.q; }), r; for (var k in c.model) m[k] = c.model[k]; m.parts = less; m.steps = [];
         r = KIT.validate(m, { grid: true, steps: false });
-        if (!r.errors.length && r.warnings.length <= n) { cur = less; out.push(o.q.id); }
+        if (r.errors.length || r.warnings.length > n) return;
+        var s = STRONG.check(r, { time: 1500 }); if (s.score < was.score - 1 || s.low < was.low - 0.03) return;   /* её не видно, но она скрепляет */
+        cur = less; out.push(o.q.id);
       });
       return out;
     }
@@ -151,7 +203,7 @@ var MAKER = (function () {
         return F && F.name && ids.length && OF[F.side] && v > 0 && v <= 100 ? { name: String(F.name), ids: ids, side: F.side, real: Math.round(v), goal: Math.round(g > 0 && g <= 100 ? g : v) } : null;
       }
       T.idea = { title: String(t.title || 'Модель').slice(0, 40), signs: (t.signs || []).slice(0, 8), alike: (t.alike || []).slice(0, 3), main: part(t.main), parts: (t.parts || []).map(part).filter(Boolean).slice(0, 6), roles: String(t.roles || ''), real: real.length > 0 && real.width > 0 && real.height > 0 ? { length: +real.length, width: +real.width, height: +real.height } : null }; T.base = m ? BASES.info(t.base) : null;
-      T.parts = []; T.swing = []; T.best = null; T.reviewed = false; T.asked = 0;
+      T.parts = []; T.swing = []; T.best = null; T.reviewed = false; T.asked = 0; T.frail = 0; T.soft = '';
       if (!m) return { ok: false, text: 'Стол пустой. Первой деталью ставь основание рамы. Осталось в наборе: ' + stock(true) + '.', model: null, bad: [] };
       g = LIB.toGrid(m); g.steps.forEach(function (s) { s.parts.forEach(function (id) { var q = g.parts.filter(function (p) { return p.id === id; })[0]; q.unit = s.sub; T.parts.push(q); }); });
       /* хаб, мотор и прочее с именами, остальное b1, b2… — чтобы не путать с деталями Claude */
@@ -200,6 +252,7 @@ var MAKER = (function () {
       if (!T.idea) return { ok: false, text: 'Сначала вызови start_model.', model: null, bad: [] };
       var c = check(), miss = (t.signs || []).filter(function (s) { return !s.seen; });
       T.words = { how: t.how || '', program: t.program || '', blocks: t.blocks, look: t.look };
+      if (t.lessons && t.lessons.length) T.lessons = t.lessons.map(String);
       if (c.errors.length) return answer(c, ['Закончить нельзя, пока есть ошибки.']);
       if (left > 1 && T.parts.length < FEW) return answer(c, ['Рано заканчивать: всего ' + T.parts.length + ' деталей. Обычно выходит 45–65, у шагающих до 110. Дострой форму и главные признаки.']);
       if (left > 1 && miss.length) return answer(c, ['Рано заканчивать, ты сам видишь, чего не хватает: ' + miss.map(function (s) { return s.sign + (s.fix ? ' (' + s.fix + ')' : ''); }).join('; ') + '. Исправь это через edit_model.']);
@@ -208,12 +261,17 @@ var MAKER = (function () {
         var big = share(c, T.idea.main);
         if (big == null || big < T.idea.main.goal * 0.75) { T.asked++; return answer(c, ['Рано заканчивать: главная черта «' + T.idea.main.name + '» ' + (big == null ? 'ещё не построена (или её детали названы не так, как в main.ids)' : 'занимает ' + big + '% ' + OF[T.idea.main.side] + ', а задумано ' + T.idea.main.goal + '%') + '. По ней модель узнают с первого взгляда.']); }
       }
+      if (left > 2 && T.frail < 2) {   /* хрупкую модель не отдаём, но и не спорим бесконечно: мелкое сайт потом укрепит сам */
+        var S = strong(c), soft = S ? S.weak.filter(function (w) { return w.v < FIRM; }).map(function (w) { return 'слабое место ' + w.L.a.id + '–' + w.L.b.id; }).sort() : [];
+        T.diary.note(soft);
+        if (S && (soft.length || S.score < GOOD) && T.soft !== (soft.join() || 'всё')) { T.soft = soft.join() || 'всё'; T.frail++; c.deep = true; return answer(c, ['Рано заканчивать: ребёнок быстро сломает эту модель. Укрепи то, что ломается первым (список ниже), не меняя вида: перекрой стык, возьми деталь длиннее или поставь ту, что предложил сайт.']); }
+      }
       if (left > 2 && !T.reviewed) {
         T.reviewed = true;
         var a = answer(c, []), spare = idle(c), num = T.parts.length, most = (T.base && T.base.many) || MANY; a.big = true;
         a.text = 'Проверка пройдена, но прежде чем отдать модель ребёнку, посмотри на неё ещё раз, крупно и строго, как покупатель в магазине игрушек.\n' + (photo ? 'После картинки модели ещё раз приложено фото. Пройди по нему спереди назад и назови три самых больших отличия в форме, долях и цвете: с них и начни.\n' : '') + 'Ты обещал: ' + T.idea.signs.join('; ') + '.\n' +
           '1. Смотри сначала только на чёрные силуэты внизу картинки. Кто это? ' + (T.idea.alike.length ? 'Не похоже ли это на: ' + T.idea.alike.map(function (a) { return a.name + ' (отличие: ' + a.differ + ')'; }).join('; ') + '? ' : '') + 'Если силуэт можно спутать, перестрой то, что сбивает: цвет и глаза плохую форму не спасают.\n2. Верны ли пропорции рядом с настоящим: голова, тело, руки, ноги, хвост, посадка? ' + shape(c) + '\n3. ' + (T.idea.main ? 'Главная черта — ' + T.idea.main.name + '. Бросается ли она в глаза первой, раньше хаба и колёс? ' : '') + (T.idea.roles ? 'Ты обещал роли: ' + T.idea.roles + '. Видно ли это? ' : '') + 'У каждой крупной части свой цвет?\n4. Есть ли голые места, дыры, торчащие палки, случайные цвета, открытый белый хаб?\n5. Симметрична ли модель там, где должна быть?\n6. Интересно ли на неё смотреть, когда она работает? Что ещё, кроме колёс или ног, движется на ходу?\n' +
-          (spare.length ? '7. Лишние детали: ' + spare.join(', ') + '. Их почти не видно, и без них модель так же держится. Сними их, если они ничего не скрепляют для прочности.\n' : '') +
+          (spare.length ? '7. Лишние детали: ' + spare.join(', ') + '. Их почти не видно, и без них модель такая же крепкая. Сними их.\n' : '') +
           (num > most ? 'Деталей ' + num + ' — это много. Замени мелкие детали крупными и сними то, что не меняет ни вид, ни движение, чтобы осталось не больше ' + most + '.\n' : '') +
           'Выбери 2–4 самых заметных недостатка, исправь их одним-двумя edit_model и снова вызови finish_model. ' + bare(c);
         return a;
@@ -226,16 +284,28 @@ var MAKER = (function () {
     function doubt(v) {
       return answer(check(), ['Рано заканчивать: модель показали тому, кто не знал, что это. ' + v.text + ' Перестрой то, что сбивает, и вызови finish_model снова.']);
     }
+    /* как назовёт это место ребёнок: главная черта и крупные части из замысла, иначе — узел */
+    function zone(q) {
+      var F = [T.idea.main].concat(T.idea.parts).filter(function (f) { return f && owns(f.ids, q.id); })[0], n = F ? F.name : q.unit;
+      return n ? n.charAt(0).toUpperCase() + n.slice(1) : '';
+    }
     /* то, что получит ребёнок: последняя модель, прошедшая проверку */
     function result() {
       var b = T.best; if (!b) return null;
+      /* последнее слово за прочностью: если что-то ещё держится слабо, сайт добавляет скрепляющие детали сам */
+      var h = harden(b.parts, build, { time: 12000 }); if (h.added.length) b = { parts: h.parts, swing: b.swing, model: build(h.parts), check: b.check };
       var m = b.model, w = T.words || {}, st = m.stand, L = w.look && isFinite(w.look.lat) && isFinite(w.look.lon) ? { lat: Math.max(8, Math.min(40, w.look.lat)), lon: w.look.lon } : null;
       var o = LIB.fromGrid({ title: T.idea.title, how: w.how, program: w.program, blocks: w.blocks, swing: b.swing, parts: b.parts, steps: [], look: st ? { lat: 34, lon: 40 } : L || { lat: 24, lon: 40 } });
-      o.parts.forEach(function (q, i) { q.unit = b.parts[i].unit; }); o.stand = st; if (st) o.show = L || { lat: 14, lon: 28 };
+      o.parts.forEach(function (q, i) { q.unit = b.parts[i].unit; q.zone = zone(b.parts[i]); }); o.stand = st; if (st) o.show = L || { lat: 14, lon: 28 };
       o.steps = ASM.steps(o, KIT.validate(o, { grid: true, steps: false })).steps;
-      return { model: o, check: b.check, count: b.parts.length };
+      o.strong = h.strong ? h.strong.score : null;
+      return { model: o, check: b.check, count: b.parts.length, strong: h.strong, added: h.added, base: T.base ? T.base.key : '', rows: b.parts.map(function (q) { return (q.unit || '') + '|' + [q.part, q.color, r2(q.x), r2(q.z), r2(q.h), q.rot].join(' '); }) };
     }
-    return { start: start, edit: edit, finish: finish, ready: ready, doubt: doubt, result: result, table: T, stock: stock, line: line };
+    /* итог сборки — в память (js/know.js): какие ошибки были и какие выводы сделал Claude */
+    function remember(r) {
+      T.diary.close({ title: T.idea ? T.idea.title : '', parts: r ? r.count : T.parts.length, strong: r && r.strong ? r.strong.score : 0, edits: T.edits, lessons: T.lessons });
+    }
+    return { remember: remember, start: start, edit: edit, finish: finish, ready: ready, doubt: doubt, result: result, table: T, stock: stock, line: line };
   }
-  return { create: create };
+  return { create: create, harden: harden };
 })();

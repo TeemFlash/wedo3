@@ -127,16 +127,8 @@ var KIT = (function () {
   };
   var ROTATING = { gear: 1, worm: 1, bush: 1, rim: 1, reel: 1, joiner: 1 };
 
-  /* Сколько каких деталей в наборе 45300: «номер:цвет» → штук */
-  var SET = {};
-  if (typeof MODELS !== 'undefined') Object.keys(MODELS.SET).forEach(function (k) { SET[k] = MODELS.SET[k]; });
-  [['31493:72', 4], ['3176:71', 1], ['64799:71', 2], ['32059:27', 2], ['3040b:0', 2], ['3040b:27', 4], ['4286:191', 4], ['4287b:27', 4],
-    ['85984:191', 4], ['60481:71', 4], ['3069b:322', 2], ['4162:71', 4], ['6141:0', 4],
-    ['3665a:191', 4], ['50950:27', 2], ['42022:27', 4], ['42022:43', 2], ['93273:322', 2], ['4032b:10', 2], ['60474:322', 2], ['2654a:0', 6], ['61485:0', 1],
-    ['92013:43', 4], ['57909:72', 2], ['17114:0', 1], ['32474:191', 4], ['59443:71', 2], ['32530:0', 4], ['15535:72', 2], ['6143:43', 4], ['87087:15', 2],
-    ['18674:15', 2], ['44728:15', 2], ['4727:10', 1], ['98262:4', 1], ['18746:191', 2], ['32012:72', 1], ['2815:0', 2], ['98138p07:15', 2], ['14769p01:15', 2],
-    ['3062b:34', 2], ['3062b:36', 2], ['3062b:46', 2], ['4185:43', 6], ['85544:4', 2], ['85546:14', 2], ['73587:15', 2], ['23241:0', 1], ['6588:47', 1],
-    ['45590:0', 2], ['18651:0', 2], ['29219:10', 2], ['2458:71', 4], ['32013:15', 2]].forEach(function (e) { SET[e[0]] = e[1]; });
+  /* Сколько каких деталей в наборе: «номер:цвет» → штук */
+  var SET = SETS.cur.stock;
   var COLOR_NAMES = { 0: 'чёрный', 4: 'красный', 10: 'зелёный', 14: 'жёлтый', 15: 'белый', 19: 'бежевый', 27: 'салатовый', 71: 'светло-серый', 72: 'тёмно-серый', 191: 'оранжевый', 322: 'лазурный', 43: 'прозрачный голубой', 47: 'прозрачный', 34: 'прозрачный зелёный', 36: 'прозрачный красный', 46: 'прозрачный жёлтый' };
 
   /* ---------- Повороты ---------- */
@@ -247,10 +239,10 @@ var KIT = (function () {
         err('Деталь ' + id + ' цвета ' + k.split(':')[1] + ': нужно ' + need[k] + ', в наборе ' + (SET[k] || 0) + (have.length ? ' (есть: ' + have.join(', ') + ')' : '') + '.');
       }
     });
-    var hubs = list.filter(function (P) { return P.part === '19071c01'; }), motors = list.filter(function (P) { return P.part === '21980'; });
+    var hubs = list.filter(function (P) { return SETS.is(P.part, 'hub'); }), motors = list.filter(function (P) { return SETS.is(P.part, 'motor'); });
     if (hubs.length !== 1) err('В модели должен быть ровно один смартхаб 19071c01.');
     if (motors.length !== 1) err('В модели должен быть ровно один мотор 21980.');
-    var sensors = list.filter(function (P) { return P.part === '20844' || P.part === '20841'; });
+    var sensors = list.filter(function (P) { return SETS.is(P.part, 'sensor'); });
     if (motors.length + sensors.length > 2) warns.push('У хаба два порта: мотор и один датчик работают одновременно.');
     /* штекер занимает 34×20 и выступает на 25 LDU: перед разъёмами должно быть пусто, иначе мотор и датчик не подключить */
     if (hubs.length === 1) {
@@ -303,7 +295,7 @@ var KIT = (function () {
         var c = wp(H, h[0], h[1], h[2]), d = wd(H, E[h[3]]);
         var e0 = wp(H, h[0] + (h[3] === 0 ? h[5] - h[0] : 0), h[1] + (h[3] === 1 ? h[5] - h[1] : 0), h[2] + (h[3] === 2 ? h[5] - h[2] : 0));
         var e1 = wp(H, h[0] + (h[3] === 0 ? h[6] - h[0] : 0), h[1] + (h[3] === 1 ? h[6] - h[1] : 0), h[2] + (h[3] === 2 ? h[6] - h[2] : 0));
-        holes.push({ P: H, c: c, d: d, type: h[4], e0: e0, e1: e1, motor: H.part === '21980' && h[4] === 'x' });
+        holes.push({ P: H, c: c, d: d, type: h[4], e0: e0, e1: e1, motor: SETS.is(H.part, 'motor') && h[4] === 'x' });
       });
     });
     var shafts = list.filter(function (P) { return P.t === 'axle' || P.t === 'pin' || P.g.pin; });
@@ -754,7 +746,7 @@ var KIT = (function () {
     var by = {}, items = {};
     model.parts.forEach(function (q) { by[q.id] = q; });
     model.parts.forEach(function (q) { items[q.id] = item(q, by); });
-    var hub = model.parts.filter(function (q) { return q.part === '19071c01'; })[0], res = validate(model), pl = plan(model, res), subs = {}, twins = {};
+    var hub = model.parts.filter(function (q) { return SETS.is(q.part, 'hub'); })[0], res = validate(model), pl = plan(model, res), subs = {}, twins = {};
     Object.keys(items).forEach(function (id) { items[id].key = id; });
     engage(res, items);
     var book = {

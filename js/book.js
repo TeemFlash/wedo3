@@ -415,7 +415,7 @@ var BOOK = (function () {
       var p = page(), g = p.g; out.push(p);
       frame(g, 40, 40, PW - 80, PH - 116, BOX, 20);
       font(g, 52, 900); g.fillStyle = INK; g.fillText(i ? 'Детали, продолжение' : 'Приготовь детали', 84, 118);
-      if (!i && (model.kind || model.ai)) { font(g, 26, 700); g.fillStyle = INK2; g.fillText('Все они есть в наборе LEGO WeDo 2.0 (45300).', 600, 114); }
+      if (!i && (model.kind || model.ai)) { font(g, 26, 700); g.fillStyle = INK2; g.fillText('Все они есть в наборе ' + SETS.cur.name.replace(' Education', '') + ' (' + SETS.cur.number + ').', 600, 114); }
       lay.cells.forEach(function (c) {
         if (c.pg !== i) return;
         g.drawImage(c.c, c.x + (c.w - c.dw) / 2, c.y, c.dw, c.dh);
@@ -433,7 +433,7 @@ var BOOK = (function () {
     if (!keys.length) return null;
     var p = page(['#e9f5ee', '#ffffff']), g = p.g, look = show(model);
     var items = all.map(function (it) {
-      if (mv[it.key] != null || it.id === '21980' || it.path) return it;
+      if (mv[it.key] != null || SETS.is(it.id, 'motor') || it.path) return it;
       var o = {}; for (var k in it) o[k] = it[k]; o.alpha = 0.26; return o;
     });
     var R = { x: 560, y: 40, w: PW - 600, h: PH - 150 };
@@ -520,7 +520,7 @@ var BOOK = (function () {
     fitDraw(g, img, 800, 60, 940, model.blocks ? 760 : 1050);
     font(g, 112, 900); g.fillStyle = '#1f9d55'; g.fillText('Готово!', 76, 190);
     font(g, 32, 800); g.fillStyle = INK; var y = 262; y += 42 * wrap(g, model.program || model.finish || '', 80, y, 700, 42, 11);
-    if (model.blocks && !model.wired) { var sens = all.some(function (it) { return it.id === '20844' || it.id === '20841'; }); g.fillStyle = '#1f7a45'; wrap(g, 'Перед запуском подключи к смартхабу ' + (sens ? 'мотор и датчик' : 'мотор') + ': разъём любой.', 80, y + 24, 700, 42, 2); }
+    if (model.blocks && !model.wired) { var sens = all.some(function (it) { return SETS.is(it.id, 'sensor'); }); g.fillStyle = '#1f7a45'; wrap(g, 'Перед запуском подключи к смартхабу ' + (sens ? 'мотор и датчик' : 'мотор') + ': разъём любой.', 80, y + 24, 700, 42, 2); }
     font(g, 19, 700); g.fillStyle = INK2;
     wrap(g, '3D-модели деталей: LDraw Parts Library, лицензия Creative Commons Attribution 2.0, авторы — в parts/CREDITS.txt. LEGO и WeDo — товарные знаки LEGO Group, которая не связана с этим приложением.', 80, PH - 66, PW - 160, 25, 2);
     if (!model.blocks || typeof W === 'undefined') return p;

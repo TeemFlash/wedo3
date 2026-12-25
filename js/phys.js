@@ -11,8 +11,8 @@ var PHYS = (function () {
   function cross(a, b) { return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]; }
   function len(a) { return Math.sqrt(dot(a, a)); }
   var ROUND = { gear: 1, worm: 1, bush: 1, rim: 1, tyre: 1, reel: 1 };
-  /* масса в граммах: хаб с двумя батарейками, мотор и датчики — тяжёлые, остальное по объёму пластика */
-  var MASS = { '19071c01': 95, '21980': 36, '20844': 14, '20841': 14, '92402': 7, '56891': 12, '55982': 3, '4185': 1.5, '2815': 1.5, '3648b': 2, '6588': 6 };
+  /* масса в граммах: тяжёлые детали перечислены в наборе, остальное по объёму пластика */
+  var MASS = SETS.cur.mass;
   function mass(P) {
     if (MASS[P.part]) return MASS[P.part];
     var b = P.g.b, v = (b[3] - b[0]) * (b[4] - b[1]) * (b[5] - b[2]);

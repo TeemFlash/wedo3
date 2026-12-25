@@ -26,7 +26,7 @@
         row('Качество PDF', 'Высокое — картинки чётче, но файл больше', seg('quality', [['normal', 'Обычное'], ['high', 'Высокое']], s.quality)) +
         row('Имя автора', 'Пишется на обложке инструкции', '<input type="text" id="author" maxlength="40" placeholder="Например, Тимур" value="' + esc(s.author) + '">') +
       '</div></section>' +
-      aiSection() +
+      aiSection() + knowSection() +
       '<section class="sec"><h2>Данные на этом устройстве</h2><div class="set-list">' +
         row('Мои инструкции', n ? 'Сохранено: ' + n : 'Пока пусто', '<button type="button" class="danger" data-danger="mine"' + (n ? '' : ' disabled') + '>Удалить все</button>') +
         row('Программа', 'Начать программу с чистого листа', '<button type="button" class="danger" data-danger="prog">Очистить</button>') +
@@ -46,7 +46,27 @@
       row('Старание', 'Дольше думает — меньше ошибок, но дороже', seg('aiEffort', [['medium', 'Быстро'], ['high', 'Хорошо'], ['xhigh', 'Лучше всего']], a.effort)) +
       '</div><p class="about">Ключ создаётся на <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener">console.anthropic.com</a>. ' +
       'Он хранится только в этом браузере и отправляется только в Anthropic. Каждая модель оплачивается с баланса ключа: по оценке от 1 до 3 долларов и 5–15 минут работы, ' +
-      'больше, если Claude долго исправляет ошибки. Без ключа в генераторе есть 4 готовые сложные модели.</p></section>';
+      'больше, если Claude долго исправляет ошибки. Без ключа в генераторе есть готовые сложные модели.</p></section>';
+  }
+  /* Чему генератор научился на этом устройстве (js/know.js) */
+  var all = false;
+  function knowSection() {
+    var L = KNOW.list(), log = KNOW.log(), n = L.length, last = log.slice(-6), few = 5;
+    return '<section class="sec"><h2>Чему научился генератор</h2><div class="set-list">' +
+      (n ? (all ? L : L.slice(0, few)).map(function (x) {
+        return '<div class="set-row"><div class="lbl"><span>' + esc(x.kind) + (x.n > 1 ? ' · ' + x.n + ' ' + BOOK.plural(x.n, 'раз', 'раза', 'раз') : '') + '</span><p class="know-t">' + esc(x.t) + '</p></div><button type="button" class="chk" data-forget="' + esc(x.id) + '">Забыть</button></div>';
+      }).join('') + (n > few ? '<div class="set-row"><button type="button" class="chk" id="knowAll">' + (all ? 'Показать меньше' : 'Показать все: ' + n) + '</button></div>' : '') :
+        '<div class="set-row"><div class="lbl"><b>Пока только общие правила</b><span>Записи появятся, когда Claude соберёт модель или ты отметишь в генераторе, что отвалилось</span></div></div>') +
+      (last.length ? row('Последние модели', last.map(function (g) { return esc(g.title) + ': прочность ' + g.strong + ', ошибок по пути ' + g.errs; }).join('<br>'), '') : '') +
+      '<div class="set-row"><div class="lbl"><b>Перенести опыт</b><span>Файл можно открыть на другом телефоне или планшете: записи сложатся</span></div>' +
+        '<button type="button" class="chk" id="knowSave"' + (n ? '' : ' disabled') + '>Сохранить в файл</button><button type="button" class="chk" id="knowLoad">Добавить из файла</button><input type="file" id="knowFile" accept=".json,application/json" hidden></div>' +
+      (n || log.length ? row('Начать заново', 'Останутся только общие правила сборки', '<button type="button" class="danger" data-danger="know">Забыть всё</button>') : '') +
+      '</div><p class="about">Перед каждой новой моделью Claude читает эти записи: что ломалось в руках, какие ошибки повторялись и какие модели понравились. ' +
+      'Если что-то отвалилось, сайт ещё и строже проверяет такие соединения. Записи хранятся в этом браузере и вместе с запросом уходят только в Anthropic.</p></section>';
+  }
+  function saveKnow() {
+    var a = document.createElement('a'), u = URL.createObjectURL(new Blob([KNOW.dump()], { type: 'application/json' }));
+    a.href = u; a.download = 'wedo3-opyt.json'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(u); }, 5000);
   }
   function checkKey() {
     var b = $('#aiCheck'); b.disabled = true; b.textContent = 'Проверяю…';
@@ -73,6 +93,10 @@
         render(); toast('Сохранено'); return;
       }
       if (e.target.closest('#aiCheck')) { checkKey(); return; }
+      var f = e.target.closest('[data-forget]'); if (f) { KNOW.forget(f.dataset.forget); render(); toast('Забыл'); return; }
+      if (e.target.closest('#knowAll')) { all = !all; render(); return; }
+      if (e.target.closest('#knowSave')) { saveKnow(); return; }
+      if (e.target.closest('#knowLoad')) { $('#knowFile').click(); return; }
       var d = e.target.closest('[data-danger]');
       if (d) {
         /* опасная кнопка срабатывает со второго нажатия */
@@ -83,11 +107,17 @@
         }
         armed = null;
         if (d.dataset.danger === 'mine') { try { localStorage.removeItem('wedo3.instructions'); } catch (x) { /* ок */ } toast('Мои инструкции удалены'); }
+        else if (d.dataset.danger === 'know') { KNOW.clear(); toast('Опыт генератора стёрт'); }
         else { var q = prog(); try { localStorage.setItem(PROG, JSON.stringify({ rows: [], level: q.level || 1 })); } catch (x) { /* ок */ } toast('Программа очищена'); }
         render();
       }
     });
     $('#set').addEventListener('change', function (e) {
+      if (e.target.id === 'knowFile') {
+        var file = e.target.files[0]; e.target.value = ''; if (!file) return;
+        file.text().then(function (t) { var n = KNOW.load(t); render(); toast(n ? 'Добавлено записей: ' + n : 'Все эти записи уже есть'); }).catch(function (x) { toast((x && x.message) || 'Файл не открылся', 3500); });
+        return;
+      }
       if (e.target.id !== 'aiKey') return;
       var a = AI.settings(), had = !!a.key; a.key = e.target.value.trim(); AI.saveSettings(a);
       if (!!a.key !== had) render();

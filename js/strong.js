@@ -11,7 +11,7 @@
    — шип: около 1 Н трения на точку касания, у шипа 3–4 таких точки (Liu и др., StableLego, arXiv 2402.10711);
    — штифты и балки: ломаются не они сами, а выскакивает штифт (Lostroh, USQ, 2012): поперёк два штифта держат больше 50 Н;
    — вытянуть штифт или ось вдоль, согнуть одиночный штифт — оценка, в замерах этого нет. Опыт детей её уточняет (js/know.js).
-   Файл не знает, какой это набор: другой набор даёт свои числа через STRONG.hold(). */
+   Файл не знает, какой это набор: свои числа набор кладёт в поле hold (js/sets/<набор>.js). */
 var STRONG = (function () {
   'use strict';
   var MM = 0.4;   /* 1 LDU в миллиметрах */
@@ -170,11 +170,25 @@ var STRONG = (function () {
   }
 
   /* ---------- Испытания ---------- */
-  function limits() { var h = {}; Object.keys(HOLD).forEach(function (k) { h[k] = {}; Object.keys(HOLD[k]).forEach(function (q) { h[k][q] = HOLD[k][q]; }); }); return h; }
+  /* числа для расчёта: общие, поверх них — из набора, и поправка на то, что уже ломалось у ребёнка */
+  function limits() {
+    var h = {}, own = SETS.cur.hold || {};
+    Object.keys(HOLD).forEach(function (k) { h[k] = {}; Object.keys(HOLD[k]).forEach(function (q) { h[k][q] = own[k] && own[k][q] != null ? own[k][q] : HOLD[k][q]; }); });
+    return typeof KNOW !== 'undefined' ? KNOW.hold(h) : h;
+  }
+  /* слабое место словами: чем держится, при какой силе отвалится и что вместе с ним. name(деталь) — как её назвать */
+  function shy(n, a, b, c) { var d = n % 10, h = n % 100; return n + ' ' + (d === 1 && h !== 11 ? a : d > 1 && d < 5 && (h < 12 || h > 14) ? b : c); }
+  function how(L) { return L.kind === 'stud' ? 'на ' + shy(L.n, 'шипе', 'шипах', 'шипах') : { pin: 'на штифте', smooth: 'на гладком штифте', axle: 'на оси', ball: 'на шаре', turn: 'на поворотном круге' }[L.kind] || ''; }
+  function say(S, name, weight, whom) {   /* whom — то же имя в винительном падеже: «за балку» */
+    var off = S.off || [], a = off.indexOf(S.L.a) >= 0 ? S.L.a : S.L.b, b = a === S.L.a ? S.L.b : S.L.a, g = Math.round(S.force * (S.test === 'hand' ? 1 : weight) * 102 / 10) * 10;
+    whom = whom || name;
+    return name(a) + ' держится за ' + whom(b) + ' ' + how(S.L) + ': ' + (S.test === 'hand' ? 'отойдёт, если потянуть ' + (S.by.P === a ? 'за край' : 'за ' + whom(S.by.P)) + ' с силой ' + g + ' г' : S.test === 'lift' ? 'отойдёт, если поднять модель за ' + whom(S.by.P) : 'отойдёт, если модель упадёт на ' + whom(S.by.P)) +
+      (off.length > 1 ? ', и отвалится ' + shy(off.length, 'деталь', 'детали', 'деталей') : '') + '.';
+  }
   function run(res, opts) {
     opts = opts || {};
     var g = res.graph; if (!g || !g.list.length) return null;
-    var list = g.list, J = joints(g), hub = list.filter(function (P) { return P.part === (opts.hub || '19071c01'); })[0] || list[0], H = opts.hold || limits(), need = opts.need || NEED;
+    var list = g.list, J = joints(g), hub = list.filter(function (P) { return SETS.is(P.part, 'hub'); })[0] || list[0], H = opts.hold || limits(), need = opts.need || NEED;
     var until = Date.now() + (opts.time || 6000), body = g.body || list.map(function () { return 0; }), W = 0, G = [0, 0, 0], wheel = {}, touch = {};
     J.forEach(function (L, q) { L.q = q; });
     list.forEach(function (P) { var m = PHYS.mass(P) * 0.0098; W += m; G = add(G, mm(mid(P)), m); });
@@ -223,12 +237,12 @@ var STRONG = (function () {
         if (best >= enough) return { force: best, L: last, off: null };
         gone = gone.concat(w.L.q);
         var off = parted(gone, w.L.a, w.L.b); if (off) return { force: best, L: last, off: off };
-        if (Date.now() > until && n > 0) break;
+        if (Date.now() > until && n > 0) { cut = true; break; }
       }
       return { force: best, L: last, off: null };
     }
 
-    var out = [];
+    var out = [], cut = false;
     list.forEach(function (P) {
       if (P === hub || wheel[P.i] || !(P.t === 'brick' || P.t === 'beam' || P.t === 'rack') || (opts.only && !opts.only(P))) return;
       var b = P.bb, c = mid(P), o = (touch[P.i] || []).reduce(function (s, q) { return add(s, q, 1 / touch[P.i].length); }, [0, 0, 0]), p = mm(c), k;
@@ -249,7 +263,7 @@ var STRONG = (function () {
       }
       out.push(r);
     });
-    return { parts: out, weight: W, joints: J, hub: hub, states: count };
+    return { parts: out, weight: W, joints: J, hub: hub, states: count, cut: cut };   /* cut — не хватило времени: балл занижен, а не завышен */
   }
 
   /* ---------- Приговор ----------
@@ -275,5 +289,5 @@ var STRONG = (function () {
     return { score: R.parts.length ? Math.round(100 * sum / R.parts.length) : 100, low: weak.length ? weak[0].v : 1, weak: weak, run: R, ok: !weak.length };
   }
 
-  return { run: run, check: check, HOLD: HOLD, NEED: NEED, limits: limits, joints: joints };
+  return { run: run, check: check, say: say, how: how, HOLD: HOLD, NEED: NEED, limits: limits, joints: joints };
 })();

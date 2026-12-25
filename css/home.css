@@ -79,8 +79,8 @@ a.tbtn { text-decoration: none; color: inherit; }
 .set-row .lbl span { color: var(--ink-2); font-weight: 700; font-size: 15px; }
 .keyrow { display: flex; gap: 8px; flex-wrap: wrap; width: min(440px, 100%); }
 .keyrow input { flex: 1; min-width: 180px; }
-.keyrow .chk { min-height: 54px; padding: 0 18px; border-radius: 14px; background: var(--plate); font-weight: 800; font-size: 16px; }
-.keyrow .chk:disabled { opacity: .5; }
+.set-row .chk { min-height: 54px; padding: 0 18px; border-radius: 14px; background: var(--plate); font-weight: 800; font-size: 16px; }
+.set-row .chk:disabled { opacity: .5; }
 .seg { display: flex; gap: 6px; background: var(--plate); padding: 5px; border-radius: 16px; flex-wrap: wrap; }
 .seg button { min-height: 50px; padding: 0 16px; border-radius: 12px; font-weight: 800; font-size: 16px; }
 .seg button.on { background: var(--ink); color: #fff; }
@@ -88,6 +88,7 @@ a.tbtn { text-decoration: none; color: inherit; }
 .set-row input[type=text]:focus, .set-row input[type=password]:focus { outline: none; border-color: var(--ink); background: #fff; }
 .danger { min-height: 54px; padding: 0 18px; border-radius: 14px; background: var(--plate); color: var(--halt); font-weight: 900; font-size: 16px; }
 .danger.armed { background: var(--halt); color: #fff; }
+.know-t { margin: 2px 0 0; font-weight: 700; font-size: 16px; line-height: 1.4; }
 .about { color: var(--ink-2); font-weight: 700; line-height: 1.5; }
 .about a { color: inherit; }
 @media (max-width: 520px) { .sub .top { height: 80px; flex-wrap: nowrap; } #btnBack span, #vEdit span { display: none; } #btnGen { padding: 0 14px; } .sub-title { font-size: 20px; } .v-btn { width: 86px; } }
