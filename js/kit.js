@@ -477,11 +477,12 @@ var KIT = (function () {
       if (!motors.length) return hold;
       links.forEach(function (L) { if (!L.motor && (L.type === 'stud' || L.type === 'tyre' || L.type === 'cross')) up[uf(L.a.i)] = uf(L.b.i); });
       var pins = list.filter(function (P) { return P.t === 'pin' && !hinge[P.id]; });
+      var turns = list.filter(function (P) { return P.t === 'axle' && P.inHoles.length > 1; });   /* детали на одной оси крутятся друг относительно друга, но ось плюс штифт рядом держат жёстко */
       function line(P, Q) { return Math.abs(Math.abs(dot(P.axis, Q.axis)) - 1) < 0.01 && len(cross(sub(P.p0, Q.p0), P.axis)) < 3; }
       while (more) {   /* два штифта рядом держат жёстко — это одна деталь */
         more = false; edges = {};
-        pins.forEach(function (P) {
-          var r = {}; P.inHoles.forEach(function (h) { r[uf(h.P.i)] = 1; }); r = Object.keys(r).map(Number).sort(function (x, y) { return x - y; });
+        pins.concat(turns).forEach(function (P) {
+          var r = {}; P.inHoles.forEach(function (h) { if (P.t === 'pin' || h.type === 'r') r[uf(h.P.i)] = 1; }); r = Object.keys(r).map(Number).sort(function (x, y) { return x - y; });
           for (var x = 0; x < r.length; x++) for (var y = x + 1; y < r.length; y++) { var k = r[x] + '-' + r[y]; (edges[k] = edges[k] || []).push(P); }
         });
         Object.keys(edges).some(function (k) { var e = edges[k]; if (!e.some(function (P) { return !line(P, e[0]); })) return false; var q = k.split('-'); up[uf(+q[0])] = uf(+q[1]); return (more = true); });
@@ -495,7 +496,7 @@ var KIT = (function () {
         Object.keys(edges).forEach(function (k) {
           var q = k.split('-').map(Number), n = q[0] === b ? q[1] : q[1] === b ? q[0] : -1; if (n < 0 || n === from || crank[n]) return;
           if (!lead(n, b)) return;
-          ok = true; edges[k].forEach(function (P) { hinge[P.id] = 1; hold[P.id] = {}; P.inHoles.forEach(function (h) { if (uf(h.P.i) === n) hold[P.id][h.P.i] = 1; }); });
+          ok = true; edges[k].forEach(function (P) { if (P.t !== 'pin') return; hinge[P.id] = 1; hold[P.id] = {}; P.inHoles.forEach(function (h) { if (uf(h.P.i) === n) hold[P.id][h.P.i] = 1; }); });
         });
         return ok;
       }

@@ -460,7 +460,7 @@ var BOOK = (function () {
     });
     font(g, 66, 900); g.fillStyle = '#1f7a45'; var y = 130 + 70 * (wrap(g, 'Как это работает', 70, 130, 480, 70) - 1);
     /* размер букв — такой, чтобы текст поместился целиком */
-    var tips = ratioText(model), fs = 30, room = 760 - tips.length * 210;
+    var tips = ratioText(model), fs = 30, room = 860 - tips.length * 190;
     while (fs > 20) { font(g, fs, 800); if (lines(g, model.how, 470).length * fs * 1.33 <= room) break; fs--; }
     g.fillStyle = INK; y += 64; y += fs * 1.33 * wrap(g, model.how, 70, y, 470, fs * 1.33);
     tips.forEach(function (t) {
@@ -477,6 +477,9 @@ var BOOK = (function () {
     if (bev.length === 2 && bev[0].s !== bev[1].s) {
       bev.sort(function (a, b) { return b.s - a.s; });
       out.push('На моторе ' + bev[0].z + ' зубьев, на втором валу ' + bev[1].z + ': он крутится в ' + (bev[1].z / bev[0].z).toFixed(1).replace('.', ',') + ' раза медленнее, но сильнее.');
+      /* дальше стоят ещё шестерёнки: сколько выходит всего */
+      var slow = Math.min.apply(null, sp.map(function (b) { return Math.abs(b.speed) || 1e9; })), all = Math.abs(bev[0].s) / slow;
+      if (!worm && slow < Math.abs(bev[1].s) - 1e-6) { var t = all.toFixed(1).replace(/\.0$/, '').replace('.', ','); out.push('Дальше маленькая шестерёнка крутит большую. Вместе получается в ' + t + (/,|[234]$/.test(t) ? ' раза' : ' раз') + ' медленнее мотора и почти во столько же раз сильнее.'); }
     }
     return out;
   }

@@ -4,7 +4,7 @@
    Верстак помнит последнюю модель, которая прошла проверку: её и получит ребёнок, даже если Claude не успеет закончить. */
 var MAKER = (function () {
   'use strict';
-  var FEW = 42, MANY = 75;   /* меньше — это ещё не модель, а механизм; больше — ребёнку долго и скучно собирать */
+  var FEW = 42, MANY = 75;   /* меньше — это ещё не модель, а механизм; больше — ребёнку долго и скучно собирать. У шагающих основ свой предел: много деталей уходит на ноги */
 
   function create() {
     var T = { idea: null, parts: [], swing: [], best: null, now: null, reviewed: false, edits: 0 };
@@ -60,12 +60,20 @@ var MAKER = (function () {
       var s = Math.round(100 * Math.max(ASM.shown(c.res, hub.id, { lat: 20, lon: 35 }, c.model.stand), ASM.shown(c.res, hub.id, { lat: 20, lon: 325 }, c.model.stand)));
       return s > 45 ? 'Хаб открыт на ' + s + '%: бросается в глаза белая коробка. Закрой его бока и верх (кроме кнопки и места перед разъёмами) деталями в цвет модели.' : 'Хаб открыт на ' + s + '%.';
     }
+    /* что модель делает на ходу: длина шага, наклон, размах тяг и рычагов */
+    function motion(c) {
+      var p = c.res.info && c.res.info.phys, s = []; if (!p) return '';
+      if (p.gait) s.push(p.gait.step > 15 ? 'идёт, за один круг ног проходит ' + r2(Math.round(p.gait.step / 2) / 10) + ' шипа и наклоняется до ' + Math.round(p.gait.tilt) + '°' + (p.gait.tilt > 12 ? ' (сильно качается: сдвинь вес к середине опоры или расширь ступни)' : '') : 'ноги или тяги двигаются, но сама модель на них с места не уходит');
+      (p.sway || []).filter(function (w) { return w.deg > 5; }).forEach(function (w) { s.push('качается на ' + w.deg + '°: ' + w.parts.slice(0, 5).join(', ') + (w.parts.length > 5 ? ' и ещё ' + (w.parts.length - 5) : '')); });
+      return s.length ? 'На ходу: ' + s.join('; ') + '.' : '';
+    }
     function report(c, notes) {
       var s = [], n = c.errors.length;
       if (notes.length) s.push('Не выполнено:\n- ' + notes.join('\n- '));
       if (n) s.push('Ошибок: ' + n + '. На картинке виноватые детали ярко-розовые.\n- ' + c.errors.slice(0, 14).join('\n- ') + (n > 14 ? '\n- и ещё ' + (n - 14) : ''));
       else s.push('Ошибок нет: модель держится, механизм крутится и ничего не задевает.');
       if (c.warnings.length) s.push('Замечания:\n- ' + c.warnings.join('\n- '));
+      if (!n && motion(c)) s.push(motion(c));
       s.push('Деталей: ' + T.parts.length + '. ' + size(c) + ' ' + bare(c));
       var gone = stock(false); if (gone) s.push('В наборе кончились: ' + gone + '.');
       return s.join('\n');
@@ -97,7 +105,7 @@ var MAKER = (function () {
       /* хаб, мотор и прочее с именами, остальное b1, b2… — чтобы не путать с деталями Claude */
       var n = 0, map = {}; T.parts.forEach(function (q) { map[q.id] = /^d\d+$/.test(q.id) ? 'b' + (++n) : q.id; q.id = map[q.id]; });
       T.swing = m.swing.map(function (w) { return { part: map[w.part] || w.part, from: w.from, to: w.to }; });
-      var c = check(), still = T.base.still ? 'Эта основа стоит на месте, а детям чаще нужен робот, который едет или идёт. Оставь её, только если в просьбе прямо сказано про такое движение или предмет сам стоит на месте. Иначе начни заново с run, walk или car.\n\n' : '';
+      var c = check(), still = T.base.still ? 'Эта основа стоит на месте, а детям чаще нужен робот, который едет или идёт. Оставь её, только если в просьбе прямо сказано про такое движение или предмет сам стоит на месте. Иначе начни заново с run, stride, walk или car.\n\n' : '';
       return answer(c, [], still + 'Основа на столе:\n' + T.parts.map(line).join('\n') + '\n\nОсталось в наборе: ' + stock(true) + '.');
     }
     function edit(t) {
@@ -141,15 +149,15 @@ var MAKER = (function () {
       var c = check(), miss = (t.signs || []).filter(function (s) { return !s.seen; });
       T.words = { how: t.how || '', program: t.program || '', blocks: t.blocks, look: t.look };
       if (c.errors.length) return answer(c, ['Закончить нельзя, пока есть ошибки.']);
-      if (left > 1 && T.parts.length < FEW) return answer(c, ['Рано заканчивать: всего ' + T.parts.length + ' деталей. Обычно выходит 45–65. Дострой форму и главные признаки.']);
+      if (left > 1 && T.parts.length < FEW) return answer(c, ['Рано заканчивать: всего ' + T.parts.length + ' деталей. Обычно выходит 45–65, у шагающих до 90. Дострой форму и главные признаки.']);
       if (left > 1 && miss.length) return answer(c, ['Рано заканчивать, ты сам видишь, чего не хватает: ' + miss.map(function (s) { return s.sign + (s.fix ? ' (' + s.fix + ')' : ''); }).join('; ') + '. Исправь это через edit_model.']);
       if (left > 2 && !T.reviewed) {
         T.reviewed = true;
-        var a = answer(c, []), spare = idle(c), num = T.parts.length; a.big = true;
+        var a = answer(c, []), spare = idle(c), num = T.parts.length, most = (T.base && T.base.many) || MANY; a.big = true;
         a.text = 'Проверка пройдена, но прежде чем отдать модель ребёнку, посмотри на неё ещё раз, крупно и строго, как покупатель в магазине игрушек.\nТы обещал: ' + T.idea.signs.join('; ') + '.\n' +
-          '1. Узнает ли это ребёнок без подписи? Что больше всего мешает?\n2. Верны ли пропорции: голова, тело, руки, ноги, хвост?\n3. Есть ли голые места, дыры, торчащие палки, случайные цвета, открытый белый хаб?\n4. Симметрична ли модель там, где должна быть?\n' +
-          (spare.length ? '5. Лишние детали: ' + spare.join(', ') + '. Их почти не видно, и без них модель так же держится. Сними их, если они ничего не скрепляют для прочности.\n' : '') +
-          (num > MANY ? 'Деталей ' + num + ' — это много. Замени мелкие детали крупными и сними то, что не меняет ни вид, ни движение, чтобы осталось не больше ' + MANY + '.\n' : '') +
+          '1. Узнает ли это ребёнок без подписи? Что больше всего мешает?\n2. Верны ли пропорции: голова, тело, руки, ноги, хвост?\n3. Есть ли голые места, дыры, торчащие палки, случайные цвета, открытый белый хаб?\n4. Симметрична ли модель там, где должна быть?\n5. Интересно ли на неё смотреть, когда она работает? Что ещё, кроме колёс или ног, движется на ходу?\n' +
+          (spare.length ? '6. Лишние детали: ' + spare.join(', ') + '. Их почти не видно, и без них модель так же держится. Сними их, если они ничего не скрепляют для прочности.\n' : '') +
+          (num > most ? 'Деталей ' + num + ' — это много. Замени мелкие детали крупными и сними то, что не меняет ни вид, ни движение, чтобы осталось не больше ' + most + '.\n' : '') +
           'Выбери 2–4 самых заметных недостатка, исправь их одним-двумя edit_model и снова вызови finish_model. ' + bare(c);
         return a;
       }

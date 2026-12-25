@@ -75,12 +75,13 @@ var LIB = (function () {
     var m = M.m; m.key = key; m.wired = d.wired; m.look = d.look; m.stand = !!d.stand; if (d.show) m.show = d.show; m.how = d.how; m.program = typeof d.program === 'function' ? d.program(opts || {}) : d.program; m.blocks = d.blocks && d.blocks(opts || {});
     return m;
   }
-  /* модель текстом, шаг на строку: «узел|lat,lon|деталь цвет x z h поворот id; …», «>узел|lat,lon|» — поставить готовый узел на модель */
+  /* модель текстом, шаг на строку: «узел|lat,lon|деталь цвет x z h поворот id; …», «>узел|lat,lon|» — поставить готовый узел на модель; четвёртое поле — подсказка к шагу */
   function rows(M, text) {
     text.trim().split('\n').forEach(function (l) {
       var f = l.trim().split('|'), sub = f[0], v = f[1].split(','), look = f[1] ? { lat: +v[0], lon: +v[1] } : null, st = { text: '', parts: [] };
       if (look) st.look = look;
       if (sub.charAt(0) === '>') st.attach = sub.slice(1); else if (sub) st.sub = sub;
+      if (f[3]) st.tip = f[3];
       M.m.steps.push(st); M.cur = st;
       f[2].split(';').forEach(function (t) {
         var q = t.trim().split(' '); if (q.length < 6) return;

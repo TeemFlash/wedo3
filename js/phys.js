@@ -56,39 +56,74 @@ var PHYS = (function () {
     function shaftOf(L) { return L.a.axis && (L.a.inHoles || []).some(function (h) { return h.P === L.b; }) ? [L.a, L.b] : [L.b, L.a]; }
 
     /* шарниры: вал или гладкий штифт в круглом отверстии другой детали */
-    var joints = [];
+    var joints = [], pivot = {};
     links.forEach(function (L) {
       if (L.type !== 'round') return;
       var q = shaftOf(L), S = q[0], H = q[1], ra = rf(S.i), rb = rf(H.i); if (ra === rb || !S.axis) return;
       (S.inHoles || []).forEach(function (h) { if (h.P === H) joints.push({ a: ra, b: rb, S: S, H: H, p: h.c, d: S.axis, w: Math.abs(dot(sub(h.e1, h.e0), S.axis)) }); });
     });
+    /* вал, который свободно крутится во всём, что на нём висит (ось челюсти, двери): сам он ничего не решает, детали на нём соединены друг с другом напрямую */
+    Object.keys(body).forEach(function (rk) {
+      var r = +rk; if (r === base || body[r].some(function (P) { return P.t !== 'axle' && P.t !== 'bush'; })) return;
+      if (c.speed[r] != null) return;
+      var js = joints.filter(function (J) { return J.a === r || J.b === r; }), J0 = js[0];
+      if (js.length < 2 || js.some(function (J) { return Math.abs(Math.abs(dot(J.d, J0.d)) - 1) > 0.01 || len(cross(sub(J.p, J0.p), J0.d)) > 1; })) return;
+      var on = [], hub; js.forEach(function (J) { var o = J.a === r ? J.b : J.a; if (!on.some(function (K) { return K.o === o; })) on.push({ o: o, J: J }); });
+      if (on.length < 2) return;
+      hub = on.filter(function (K) { return K.o === base; })[0] || on[0];
+      joints = joints.filter(function (J) { return J.a !== r && J.b !== r; });
+      on.forEach(function (K) { if (K !== hub) joints.push({ a: hub.o, b: K.o, S: K.J.S, H: K.J.H, p: K.J.p, d: K.J.d, w: K.J.w }); });
+      pivot[r] = 1;
+    });
     var driven = Object.keys(c.speed).filter(function (k) { return !/u$/.test(k); }).map(Number);
 
+    function shaftIn(r) { var ms = body[r]; return ms.filter(function (P) { return P.t === 'axle' && P.inHoles.some(function (h) { return (h.type === 'r' && rf(h.P.i) !== r) || h.motor; }); })[0] || ms.filter(function (P) { return P.t === 'axle'; })[0]; }
+    /* во сколько раз быстрее (и в какую сторону) крутится вал to, когда вал from сделал один оборот. Только через параллельные шестерёнки и ремни: там направление известно точно */
+    function ratio(from, to) {
+      var k = {}, q = [from]; k[from] = 1;
+      while (q.length) {
+        var b = q.shift(); if (b === to) return k[b];
+        links.forEach(function (L) {
+          if (!(L.type === 'mesh' && L.sign === -1) && L.type !== 'belt') return;
+          var a = rf(L.a.i), e = rf(L.b.i), o = a === b ? e : e === b ? a : null; if (o == null || k[o] != null) return;
+          k[o] = k[b] * (a === b ? L.ratio : 1 / L.ratio) * (L.type === 'belt' ? 1 : -1); q.push(o);
+        });
+      }
+      return null;
+    }
+
     /* ---- 1–2. Прокручиваем механизм ---- */
-    var seenLinked = {};
+    var seenLinked = {}, done = {};
     driven.forEach(function (root) {
-      if (root === base || !body[root]) return;
-      var ms = body[root];
-      var axl = ms.filter(function (P) { return P.t === 'axle' && P.inHoles.some(function (h) { return (h.type === 'r' && rf(h.P.i) !== root) || h.motor; }); })[0] || ms.filter(function (P) { return P.t === 'axle'; })[0];
+      if (root === base || !body[root] || done[root]) return;
+      var ms = body[root], axl = shaftIn(root);
       if (!axl) return;
       var d = axl.axis, p0 = axl.p0;
       /* тяги, которые висят на пальцах этой части */
-      var free = [], q = [root], idx = {};
+      var free = [], q = [root], idx = {}, co = {}, coN = 0, odd = false;   /* co — другие валы, которые держат те же тяги и крутятся вместе с этим через шестерёнки */
       while (q.length) {
         var b0 = q.shift();
         joints.forEach(function (J) {
           var o = J.a === b0 ? J.b : J.b === b0 ? J.a : null; if (o == null || o === base || o === root || idx[o] != null) return;
-          if (driven.indexOf(o) >= 0) return;
+          if (driven.indexOf(o) >= 0) {
+            if (co[o] || b0 === root) return;
+            var kr = ratio(root, o), sh = shaftIn(o);
+            if (kr == null || !sh || Math.abs(Math.abs(dot(sh.axis, d)) - 1) > 0.01) { odd = true; return; }
+            co[o] = { k: kr, p: sh.p0 }; coN++; return;
+          }
           if (b0 === root && Math.abs(len(cross(sub(J.p, p0), d))) < 3 && !joints.some(function (K) { return K !== J && (K.a === o || K.b === o); })) return;   /* свободно висит на самой оси */
           idx[o] = free.length; free.push(o); q.push(o);
         });
       }
-      var js = joints.filter(function (J) { return (idx[J.a] != null || idx[J.b] != null) && (J.a === root || J.a === base || idx[J.a] != null) && (J.b === root || J.b === base || idx[J.b] != null); });
+      var js = joints.filter(function (J) { return (idx[J.a] != null || idx[J.b] != null) && (J.a === root || J.a === base || co[J.a] || idx[J.a] != null) && (J.b === root || J.b === base || co[J.b] || idx[J.b] != null); });
+      if (odd) { warn.push('Два вала держат одну тягу, но как они крутятся друг относительно друга, посчитать не удалось: соедини их шестерёнками в одной плоскости (24, 8 и снова 24 зуба).'); return; }
       if (js.some(function (J) { return Math.abs(Math.abs(dot(J.d, d)) - 1) > 0.01; })) { warn.push('Тяги на разных направлениях осей проверить не удалось: посмотри, что они не заклинивают.'); js = []; free = []; idx = {}; }
+      Object.keys(co).forEach(function (o) { done[o] = 1; ms = ms.concat(body[o]); });
       var big = ms.filter(function (P) { return !ROUND[P.t] && P.t !== 'axle' && P.t !== 'pin'; });
       if (!big.length && !free.length) return;
       var lim = [0, 360];
       (c.model.swing || []).forEach(function (w) { if (ms.some(function (P) { return P.id === w.part; })) lim = [w.from, w.to]; });
+      if (coN && lim[1] === 360) for (var tn = 1; tn < 7; tn++) if (Object.keys(co).every(function (o) { return Math.abs(co[o].k * tn - Math.round(co[o].k * tn)) < 1e-6; })) { lim = [0, 360 * tn]; break; }
       info.moving.push({ parts: ms.map(function (P) { return P.id; }), axis: d, point: p0, from: lim[0], to: lim[1] });
       free.forEach(function (r) { body[r].forEach(function (P) { info.linked[P.id] = root; }); seenLinked[r] = 1; });
       /* плоские координаты поперёк оси */
@@ -97,9 +132,12 @@ var PHYS = (function () {
       var ctr = free.map(function (r) { var s = [0, 0], n = 0; js.forEach(function (J) { if (J.a === r || J.b === r) { var t = P2(J.p); s[0] += t[0]; s[1] += t[1]; n++; } }); return n ? [s[0] / n, s[1] / n] : [0, 0]; });
       var n = free.length * 3, X = [], Xp = null, jam = null, poses = [], weak = 1e9, i;
       for (i = 0; i < n; i++) X.push(0);
+      Object.keys(co).forEach(function (o) { co[o].c = P2(co[o].p); });
+      function turn(K, p, th) { var c0 = Math.cos(th * K.k), s0 = Math.sin(th * K.k), x = p[0] - K.c[0], y = p[1] - K.c[1]; return [K.c[0] + x * c0 - y * s0, K.c[1] + x * s0 + y * c0]; }
       function at(r, p, x, th) {
         if (r === base) return p;
         if (r === root) { var c0 = Math.cos(th), s0 = Math.sin(th); return [p[0] * c0 - p[1] * s0, p[0] * s0 + p[1] * c0]; }
+        if (co[r]) return turn(co[r], p, th);
         var k = idx[r] * 3, C = ctr[idx[r]], a = Math.cos(x[k + 2]), b = Math.sin(x[k + 2]), px = p[0] - C[0], py = p[1] - C[1];
         return [C[0] + x[k] + px * a - py * b, C[1] + x[k + 1] + px * b + py * a];
       }
@@ -122,8 +160,10 @@ var PHYS = (function () {
       }
       if (jam != null) { err.push('Механизм заклинит: рычаги не могут повернуться дальше ' + Math.round(jam) + '° (' + free.slice(0, 3).map(function (r) { return body[r][0].label; }).join(', ') + '). Проверь длину тяги и расстояние между осями.'); return; }
       if (n) { info.weak = weak; if (weak < 0.12) err.push('Механизм застрянет в мёртвой точке: все тяги одновременно вытягиваются в одну линию с осями, и вторая ось может провернуться не туда. Поверни кривошипы с одной стороны на 90°.'); }
+      /* на сколько градусов на ходу качается каждая часть, которую водят тяги */
+      free.forEach(function (r) { var a = poses.map(function (ps) { return ps.x[idx[r] * 3 + 2]; }); (info.sway = info.sway || []).push({ parts: body[r].map(function (P) { return P.id; }), deg: Math.round((Math.max.apply(null, a) - Math.min.apply(null, a)) * 180 / Math.PI) }); });
       /* столкновения во всех положениях */
-      var movers = [root].concat(free), isM = {}; movers.forEach(function (r) { isM[r] = 1; });
+      var movers = [root].concat(Object.keys(co).map(Number), free), isM = {}; movers.forEach(function (r) { isM[r] = 1; });
       var pts = [];
       movers.forEach(function (r) { body[r].forEach(function (P) {
         if (ROUND[P.t] || P.t === 'axle') return;
@@ -143,6 +183,7 @@ var PHYS = (function () {
       function world(q2, t) { return [0, 1, 2].map(function (i) { return p0[i] + u[i] * q2[0] + v[i] * q2[1] + d[i] * t; }); }
       function back(r, q2, ps) {   /* из положения шага — в исходное положение тела r */
         if (r === root) { var c0 = Math.cos(-ps.th), s0 = Math.sin(-ps.th); return [q2[0] * c0 - q2[1] * s0, q2[0] * s0 + q2[1] * c0]; }
+        if (co[r]) return turn(co[r], q2, -ps.th);
         var k = idx[r] * 3, C = ctr[idx[r]], a = Math.cos(-ps.x[k + 2]), b = Math.sin(-ps.x[k + 2]), px = q2[0] - C[0] - ps.x[k], py = q2[1] - C[1] - ps.x[k + 1];
         return [C[0] + px * a - py * b, C[1] + px * b + py * a];
       }
@@ -157,7 +198,7 @@ var PHYS = (function () {
       });
       Object.keys(bad).forEach(function (k) { if (cnt++ > 3) return; var b = bad[k]; err.push('Механизм заденет: ' + b[0].label + ' при повороте на ' + Math.round(b[1]) + '° ударит по ' + b[2].label + '.'); });
       /* для проверки устойчивости на ходу */
-      if (free.length) info.walk = { poses: poses, place: function (r, p, ps) { return isM[r] ? world(at(r, P2(p), ps.x, ps.th), dot(sub(p, p0), d)) : p; } };
+      if (free.length) info.walk = { poses: poses, body: function (P) { return rf(P.i); }, place: function (r, p, ps) { return isM[r] ? world(at(r, P2(p), ps.x, ps.th), dot(sub(p, p0), d)) : p; } };
     });
 
     /* деталь висит только на оси и болтается, хотя мотор её не крутит */
@@ -180,7 +221,35 @@ var PHYS = (function () {
     }
     var solid = list.filter(function (P) { return !P.group; }), sup = [];
     solid.forEach(function (P) { supports(P).forEach(function (s) { sup.push([rf(P.i), s[0], s[1]]); }); });
-    function rest(place) {   /* наклон, при котором модель стоит на полу, и точка центра тяжести */
+    /* сколько веса приходится на каждую точку, которой модель касается пола. ab — наклон пола, на котором она лежит */
+    function loads(pts, ab, C) {
+      var gap = pts.map(function (p) { return -p[1] - ab[0] * p[0] - ab[1] * p[2]; }), low = Math.min.apply(null, gap), on = [];
+      gap.forEach(function (g, i) { if (g < low + 0.8) on.push(i); });
+      var N = {}, tries = 0;
+      while (on.length && tries++ < 40) {   /* наименьшие силы, которые держат вес; точки, которым пришлось бы тянуть пол вверх, выбрасываем */
+        var A = [[0, 0, 0, 1], [0, 0, 0, 0], [0, 0, 0, 0]], v = function (i) { return [1, (pts[i][0] - C[0]) / 20, (pts[i][2] - C[2]) / 20]; };
+        on.forEach(function (i) { var q = v(i); for (var r = 0; r < 3; r++) for (var k = 0; k < 3; k++) A[r][k] += q[r] * q[k]; });
+        var l = solve([A[0].slice(0, 3), A[1].slice(0, 3), A[2].slice(0, 3)], [1, 0, 0], 3), worst = -1, bad = -1e-3; N = {};
+        on.forEach(function (i) { var q = v(i), n = q[0] * l[0] + q[1] * l[1] + q[2] * l[2]; N[i] = Math.max(n, 0); if (n < bad) { bad = n; worst = i; } });
+        if (worst < 0 || on.length < 3) break;
+        on = on.filter(function (i) { return i !== worst; });
+      }
+      return N;
+    }
+    /* Ходьба: стоит та ступня, на которую приходится больше веса, а корпус едет относительно неё. Сколько LDU модель пройдёт за полный цикл ног */
+    function gait(w) {
+      var P = w.poses.filter(function (ps, i) { return i % 2 === 0; }).map(function (ps) { return rest(function (r, p) { return w.place(r, p, ps); }, true); });
+      var sum = 0, slip = 0, t = 0; P.forEach(function (q) { t = Math.max(t, q.t); });
+      for (var i = 0; i + 1 < P.length; i++) {
+        var A = P[i], B = P[i + 1], mv = [], full = 0;
+        [A, B].forEach(function (Q) { Object.keys(Q.load).forEach(function (k) { if (sup[k][2] || Q.load[k] <= 0) return; mv.push([B.at[k][2] - A.at[k][2], Q.load[k]]); full += Q.load[k]; }); });
+        if (!full) continue;
+        mv.sort(function (x, y) { return x[0] - y[0]; }); var acc = 0, med = 0; mv.some(function (x) { acc += x[1]; if (acc >= full / 2) { med = x[0]; return true; } return false; });
+        sum -= med; mv.forEach(function (x) { slip += Math.abs(x[0] - med) * x[1] / full; });
+      }
+      return { step: Math.abs(sum), slip: slip, tilt: t };
+    }
+    function rest(place, quick) {   /* наклон, при котором модель стоит на полу, и точка центра тяжести */
       var M = 0, C = [0, 0, 0];
       solid.forEach(function (P) { var m = mass(P), b = P.bb, w = up(place(rf(P.i), [(b[0] + b[3]) / 2, (b[1] + b[4]) / 2, (b[2] + b[5]) / 2])); M += m; for (var i = 0; i < 3; i++) C[i] += w[i] * m; });
       C = C.map(function (v) { return v / M; });
@@ -190,16 +259,18 @@ var PHYS = (function () {
         function f(a, b) { var m = 1e9; for (var i = 0; i < pts.length; i++) { var z = -pts[i][1] - a * (pts[i][0] - cx) - b * (pts[i][2] - cz); if (z < m) m = z; } return m; }
         function best(a) { var lo = -0.7, hi = 0.7; for (var i = 0; i < 22; i++) { var p = lo + (hi - lo) / 3, q = hi - (hi - lo) / 3; if (f(a, p) < f(a, q)) lo = p; else hi = q; } return [(lo + hi) / 2, f(a, (lo + hi) / 2)]; }
         var lo = -0.7, hi = 0.7; for (var i = 0; i < 22; i++) { var p = lo + (hi - lo) / 3, q = hi - (hi - lo) / 3; if (best(p)[1] < best(q)[1]) lo = p; else hi = q; }
-        var a = (lo + hi) / 2, b = best(a)[0]; return Math.atan(Math.sqrt(a * a + b * b)) * 180 / Math.PI;
+        var a = (lo + hi) / 2, b = best(a)[0]; ab = [a, b]; return Math.atan(Math.sqrt(a * a + b * b)) * 180 / Math.PI;
       }
-      return { c: C, m: M, t: tilt(C[0], C[2]), near: Math.max(tilt(C[0] + 10, C[2]), tilt(C[0] - 10, C[2]), tilt(C[0], C[2] + 10), tilt(C[0], C[2] - 10)) };
+      var ab, t = tilt(C[0], C[2]), all = sup.map(function (s) { var p = up(place(s[0], s[1])).slice(); p[1] += s[2]; return p; });
+      if (quick) return { c: C, t: t, at: all, load: loads(all, ab, C) };
+      return { c: C, m: M, t: t, near: Math.max(tilt(C[0] + 10, C[2]), tilt(C[0] - 10, C[2]), tilt(C[0], C[2] + 10), tilt(C[0], C[2] - 10)) };
     }
     {
       var r0 = rest(function (r, p) { return p; }); info.mass = r0.m; info.tilt = r0.t; info.near = r0.near;
       if (r0.t > 12) err.push('Модель упадёт: центр тяжести ' + c.fmt(c.up ? c.up(r0.c) : r0.c) + ' не над опорой. ' + (c.up ? 'Продли ступни вперёд (к +h) или назад.' : 'Сдвинь хаб к середине или расставь опоры шире.'));
       else if (r0.near > 18) err.push('Модель стоит неустойчиво: центр тяжести ' + c.fmt(c.up ? c.up(r0.c) : r0.c) + ' у самого края опоры. Нужен запас хотя бы полшипа.');
       if (info.walk && r0.t <= 12) {
-        var tmax = 0; info.walk.poses.forEach(function (ps, i) { if (i % 6) return; tmax = Math.max(tmax, rest(function (r, p) { return info.walk.place(r, p, ps); }).t); });
+        var G = gait(info.walk), tmax = G.tilt; info.gait = G;
         info.tiltMax = tmax; if (tmax > 20) err.push('Модель упадёт на ходу: при повороте мотора она наклоняется больше чем на ' + Math.round(tmax) + '°.');
       }
     }
