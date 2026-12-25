@@ -142,8 +142,19 @@ var MAKER = (function () {
     }
     function called(P) { return P.id + ' (' + P.part + ')'; }
     function brace(c, S) {
-      var o = BRACE.ideas(c.model, c.res, S, { time: 3000, tries: 20 })[0]; if (!o) return ' Свободной детали, которая это скрепит, сайт не нашёл: перестрой место, чтобы часть заходила на соседей хотя бы на 4 шипа, или замени деталь более длинной.';
-      return ' Проверено сайтом, поможет: ' + (o.remove.length ? 'вместо ' + o.remove.join(', ') + ' ' : '') + 'поставь ' + o.add.map(function (q) { return line(q).replace(/^\S+: /, ''); }).join('; ') + (o.two ? ' (и зеркальную пару, mirror = true)' : '') + ' — станет держать ' + (o.low >= 1 ? 'как надо' : 'в ' + r2(Math.round(10 * o.low / S.v) / 10) + ' раза больше') + '.';
+      /* BRACE смотрит только, влезает ли деталь и крепче ли стало; крутится ли после неё механизм, проверяем здесь, иначе совет заклинит модель */
+      var o = null, two = false, n = c.res.warnings.length;
+      function runs(o, t) {
+        var m = {}, r; for (var k in o.model) m[k] = o.model[k]; if (t) m.parts = m.parts.concat(LIB.fromGrid({ parts: [t] }).parts);
+        r = KIT.validate(m, { grid: true, steps: false }); return !r.errors.length && r.warnings.length <= n;
+      }
+      BRACE.ideas(c.model, c.res, S, { time: 3000, tries: 20 }).slice(0, 6).some(function (q) {
+        var t = null; if (q.two) { t = {}; for (var k in q.two) t[k] = q.two[k]; t.id = q.add[0].id + 'm'; }
+        if (t && runs(q, t)) { o = q; two = true; } else if (runs(q, null)) o = q;
+        return !!o;
+      });
+      if (!o) return ' Свободной детали, которая это скрепит, сайт не нашёл: перестрой место, чтобы часть заходила на соседей хотя бы на 4 шипа, или замени деталь более длинной.';
+      return ' Проверено сайтом, поможет: ' + (o.remove.length ? 'вместо ' + o.remove.join(', ') + ' ' : '') + 'поставь ' + o.add.map(function (q) { return line(q).replace(/^\S+: /, ''); }).join('; ') + (two ? ' (и зеркальную пару, mirror = true)' : '') + ' — станет держать ' + (o.low >= 1 ? 'как надо' : 'в ' + r2(Math.round(10 * o.low / S.v) / 10) + ' раза больше') + '.';
     }
     function firm(c, deep) {
       var s = strong(c), low; if (!s) return '';
