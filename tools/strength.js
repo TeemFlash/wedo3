@@ -1,7 +1,7 @@
 /* Прочность, нагрузка на мотор и место для проводов у готовых моделей и рабочих основ.
      node tools/strength.js            — балл каждой модели и основы, самые слабые места
      node tools/strength.js trex car   — только эти
-   Для готовых моделей сверяет числа с полями strong и motor в js/lib/<ключ>.js: если модель изменили и они другие, скрипт заканчивается с ошибкой. */
+   Для готовых моделей сверяет числа с полями strong, motor, speed и pull в js/lib/<ключ>.js: если модель изменили и они другие, скрипт заканчивается с ошибкой. */
 'use strict';
 var fs = require('fs'), path = require('path'), root = path.join(__dirname, '..');
 global.window = global;
@@ -18,11 +18,12 @@ function show(key, m, want) {
     said[t] = 1; console.log('   ' + t);
   });
   if (r.errors.length) { bad++; console.log('   ошибки проверки: ' + r.errors.join('; ')); }
-  return { score: c.score, load: load };
+  var ride = KIT.ride(m, r); if (ride) console.log('   едет ' + ride.speed + ' м/с, передача ' + ride.gear + ', тяга ' + ride.pull + ' г');
+  return { score: c.score, load: load, ride: ride || {} };
 }
 LIB.all().forEach(function (d) {
   if (only.length && only.indexOf(d.key) < 0) return;
-  var s = show(d.key, LIB.get(d.key, { dist: true }), d.strong); if (s.score !== d.strong || s.load !== d.motor) { bad++; console.log('   в файле: strong ' + d.strong + ', motor ' + d.motor); }
+  var s = show(d.key, LIB.get(d.key, { dist: true }), d.strong); if (s.score !== d.strong || s.load !== d.motor || (d.speed && (s.ride.speed !== d.speed || s.ride.pull !== d.pull))) { bad++; console.log('   в файле: strong ' + d.strong + ', motor ' + d.motor + (d.speed ? ', speed ' + d.speed + ', pull ' + d.pull : '')); }
 });
 BASES.all().forEach(function (d) { if (!only.length || only.indexOf(d.key) >= 0) show('основа ' + d.key, BASES.get(d.key)); });
 process.exit(bad ? 1 : 0);

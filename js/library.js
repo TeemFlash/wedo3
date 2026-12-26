@@ -77,7 +77,7 @@ var LIB = (function () {
   }
   /* модель текстом, шаг на строку: «узел|lat,lon|деталь цвет x z h поворот id; …», «>узел|lat,lon|» — поставить готовый узел на модель; четвёртое поле — подсказка к шагу */
   function rows(M, text) {
-    text.trim().split('\n').forEach(function (l) {
+    text.trim().split(/\s*\n\s*/).forEach(function (l) {
       var f = l.trim().split('|'), sub = f[0], v = f[1].split(','), look = f[1] ? { lat: +v[0], lon: +v[1] } : null, st = { text: '', parts: [] };
       if (look) st.look = look;
       if (sub.charAt(0) === '>') st.attach = sub.slice(1); else if (sub) st.sub = sub;
@@ -89,6 +89,17 @@ var LIB = (function () {
       });
     });
   }
+  /* Гоночные машины: светофор на старте. С датчиком машина ждёт руку и сама тормозит перед преградой, без датчика едет 4 секунды */
+  var RACE = {
+    program: function (who, she, o) {
+      return (o.dist ? 'Поднеси руку к датчику и убери: лампочка на хабе загорится жёлтым, потом зелёным, и ' + who + ' стартует. Перед преградой он' + (she ? 'а' : '') + ' остановится сам' + (she ? 'а' : '') + '. На финише положи подушку: на полной скорости тормозной путь длинный.' :
+        'Лампочка на хабе загорается красным, жёлтым и зелёным, как на старте гонки. На зелёном ' + who + ' едет 4 секунды изо всех сил.') + ' Если машина поехала назад, поменяй направление мотора в блоках программы.';
+    },
+    blocks: function (o) {
+      return o.dist ? [['start', ['light', 1], ['waitNear', 4], ['light', 3], ['wait', 1], ['light', 4], ['motorPower', 10], ['motorOn', 'cw'], ['wait', 1], ['waitNear', 8], ['motorStop']]] :
+        [['start', ['light', 1], ['wait', 1], ['light', 3], ['wait', 1], ['light', 4], ['motorPower', 10], ['motorFwd', 4], ['light', 1]]];
+    }
+  };
   function make(title, build) { var M = new Builder(title); build(M); return M.m; }
   function r3(v) { return Math.round(v * 1000) / 1000; }
 
@@ -225,5 +236,5 @@ var LIB = (function () {
     });
     return best;
   }
-  return { make: make, rows: rows, mirror: mirror, axRot: axRot, NOT_FOR_AI: NOT_FOR_AI, toGrid: toGrid, fromGrid: fromGrid, catalog: catalog, onAxle: onAxle, find: find, def: def, hole: hole, get: get, all: function () { return ORDER.map(function (k) { return MODELS_[k]; }); }, info: function (k) { return MODELS_[k]; }, C: C };
+  return { make: make, rows: rows, race: RACE, mirror: mirror, axRot: axRot, NOT_FOR_AI: NOT_FOR_AI, toGrid: toGrid, fromGrid: fromGrid, catalog: catalog, onAxle: onAxle, find: find, def: def, hole: hole, get: get, all: function () { return ORDER.map(function (k) { return MODELS_[k]; }); }, info: function (k) { return MODELS_[k]; }, C: C };
 })();

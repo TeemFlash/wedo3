@@ -473,9 +473,10 @@ var BOOK = (function () {
     var out = [], sp = (model.spins || []).filter(function (b) { return b.names && b.names.length; });
     var worm = sp.some(function (b) { return b.names.some(function (q) { return q.t === 'worm'; }); });
     if (worm) out.push('Червяк делает 24 оборота, а большая шестерёнка — один. Поэтому сила в 24 раза больше, и механизм не раскручивается сам.');
-    var bev = []; sp.forEach(function (b) { b.names.forEach(function (q) { if (q.kind === 'double' || q.kind === 'bevel') bev.push({ z: q.z, s: b.speed }); }); });
-    if (bev.length === 2 && bev[0].s !== bev[1].s) {
-      bev.sort(function (a, b) { return b.s - a.s; });
+    var bev = []; sp.forEach(function (b) { b.names.forEach(function (q) { if (q.kind === 'double' || q.kind === 'bevel') bev.push({ z: q.z, s: b.speed, motor: b.motor }); }); });
+    if (bev.length === 2 && bev[0].s !== bev[1].s && (bev[0].motor || bev[1].motor)) {   /* первая — та, что на моторе; вал после неё может быть и быстрее мотора */
+      if (!bev[0].motor) bev.reverse();
+      if (bev[0].s < bev[1].s) { out.push('На моторе ' + bev[0].z + ' зубьев, на втором валу ' + bev[1].z + ': он крутится в ' + (bev[0].z / bev[1].z).toFixed(1).replace('.', ',') + ' раза быстрее, но слабее.'); return out; }
       out.push('На моторе ' + bev[0].z + ' зубьев, на втором валу ' + bev[1].z + ': он крутится в ' + (bev[1].z / bev[0].z).toFixed(1).replace('.', ',') + ' раза медленнее, но сильнее.');
       /* дальше стоят ещё шестерёнки: сколько выходит всего */
       var slow = Math.min.apply(null, sp.map(function (b) { return Math.abs(b.speed) || 1e9; })), all = Math.abs(bev[0].s) / slow;

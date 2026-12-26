@@ -785,6 +785,8 @@ var KIT = (function () {
   }
   /* на сколько процентов предельной силы нагружен мотор в самом тяжёлом положении */
   function load(model, res) { var r = res || validate(model, { steps: false }), p = r.info && r.info.phys && r.info.phys.power; return p ? Math.round(100 * p.share) : null; }
+  /* как модель едет по ровному полу: speed — м/с, pull — какой груз (граммы силы) ещё тащит, gear — во сколько раз колесо быстрее мотора */
+  function ride(model, res) { var r = res || validate(model, { steps: false }), p = r.info && r.info.phys && r.info.phys.ride; return p ? { speed: Math.round(100 * p.v) / 100, pull: 5 * Math.round(p.pull / 5), gear: Math.round(100 * p.ratio) / 100, up: p.up, wheels: p.wheels } : null; }
   /* куда провод сворачивает, когда вышел из детали */
   function turn(way) {
     for (var i = 1; i < (way || []).length; i++) for (var k = 0; k < 3; k++) {
@@ -851,7 +853,7 @@ var KIT = (function () {
     Object.keys(bodies).forEach(function (i) {
       var b = bodies[i], S = b.parts.map(function (id) { return g.byId[id]; }).filter(function (P) { return P.t === 'axle'; })[0];
       b.axis = S ? S.axis : [0, 1, 0]; b.at = S ? S.p0 : [0, 0, 0]; b.span = S ? S.span : [0, 0];
-      if (S && g.links.some(function (L) { return L.motor && (L.a === S || L.b === S); })) b.dir = 1;
+      if (S && g.links.some(function (L) { return L.motor && (L.a === S || L.b === S); })) { b.dir = 1; b.motor = true; }
       b.names = b.parts.map(function (id) { return g.byId[id]; }).filter(function (P) { return P.t === 'gear' || P.t === 'worm'; }).map(function (P) { return { part: P.part, z: P.c.z || 1, t: P.t, kind: P.c.kind }; });
     });
     for (var n = 0; n < 4; n++) g.links.forEach(function (L) {
@@ -905,5 +907,5 @@ var KIT = (function () {
     return rows.join('\n');
   }
 
-  return { stand: stand, standPoint: standPoint, validate: validate, plan: plan, pather: pather, toEye: toEye, toBook: toBook, load: load, mmul: mmul, fromBook: fromBook, catalog: catalog, parseRot: parseRot, rotName: rotName, ROT: ROT, CAT: CAT, SET: SET, G: G, COLOR_NAMES: COLOR_NAMES };
+  return { stand: stand, standPoint: standPoint, validate: validate, plan: plan, pather: pather, toEye: toEye, toBook: toBook, load: load, ride: ride, mmul: mmul, fromBook: fromBook, catalog: catalog, parseRot: parseRot, rotName: rotName, ROT: ROT, CAT: CAT, SET: SET, G: G, COLOR_NAMES: COLOR_NAMES };
 })();

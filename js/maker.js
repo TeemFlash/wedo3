@@ -169,7 +169,8 @@ var MAKER = (function () {
     function motion(c) {
       var p = c.res.info && c.res.info.phys, s = []; if (!p) return '';
       var tyre = {}; T.parts.forEach(function (q) { if (/^(92402|2815|56891)$/.test(q.part)) tyre[q.id] = 1; });
-      if (((c.res.info.driven) || []).some(function (d) { return d.parts.some(function (id) { return tyre[id]; }); })) s.push('мотор крутит колёса с шинами, модель едет');
+      var R = p.ride;
+      if (((c.res.info.driven) || []).some(function (d) { return d.parts.some(function (id) { return tyre[id]; }); })) s.push('мотор крутит колёса с шинами, модель едет' + (R ? ' со скоростью около ' + r2(Math.round(R.v * 100) / 100) + ' м/с, колесо делает ' + r2(Math.round(R.ratio * 100) / 100) + ' оборота за оборот мотора' + ', тянет ещё ' + Math.round(R.pull) + ' г' : ''));
       else if (p.gait) s.push(p.gait.step > 15 ? 'идёт, за один круг ног проходит ' + r2(Math.round(p.gait.step / 2) / 10) + ' шипа и наклоняется до ' + Math.round(p.gait.tilt) + '°' + (p.gait.tilt > 12 ? ' (сильно качается: сдвинь вес к середине опоры или расширь ступни)' : '') : 'ноги или тяги двигаются, но сама модель на них с места не уходит');
       (p.sway || []).filter(function (w) { return w.deg > 5; }).forEach(function (w) { s.push('качается на ' + w.deg + '°: ' + w.parts.slice(0, 5).join(', ') + (w.parts.length > 5 ? ' и ещё ' + (w.parts.length - 5) : '')); });
       return s.length ? 'На ходу: ' + s.join('; ') + '.' : '';
@@ -178,7 +179,7 @@ var MAKER = (function () {
     function effort(c) {
       var i = c.res.info || {}, p = i.phys && i.phys.power, s = [], W = SETS.cur.power, by = {};
       if (p && W) {
-        var most = Object.keys(p.why).filter(function (k) { return p.why[k] > 0.15 * p.need; }).sort(function (a, b) { return p.why[b] - p.why[a]; }).map(function (k) { return ({ lift: 'подъём веса', pin: 'штифты с трением в шарнирах', axle: 'трение осей', roll: 'качение', slide: 'опора, которая скользит' })[k] + ' ' + Math.round(100 * p.why[k] / p.stall) + '%'; });
+        var most = Object.keys(p.why).filter(function (k) { return p.why[k] > 0.15 * p.need; }).sort(function (a, b) { return p.why[b] - p.why[a]; }).map(function (k) { return ({ lift: 'подъём веса', pin: 'штифты с трением в шарнирах', axle: 'трение осей', roll: 'качение', slope: 'запас на горку', slide: 'опора, которая скользит' })[k] + ' ' + Math.round(100 * p.why[k] / p.stall) + '%'; });
         s.push('Мотор в самом тяжёлом положении нагружен на ' + Math.round(100 * p.share) + '% предельной силы, можно до ' + limit() + '%' + (most.length ? ' (' + most.join(', ') + ')' : '') + '.');
       }
       T.parts.forEach(function (q) { by[q.id] = q; });
@@ -328,7 +329,7 @@ var MAKER = (function () {
       var o = LIB.fromGrid({ title: T.idea.title, how: w.how, program: w.program, blocks: w.blocks, swing: b.swing, parts: b.parts, steps: [], look: st ? { lat: 34, lon: 40 } : L || { lat: 24, lon: 40 } });
       o.parts.forEach(function (q, i) { q.unit = b.parts[i].unit; q.zone = zone(b.parts[i]); }); o.stand = st; if (st) o.show = L || { lat: 14, lon: 28 };
       o.steps = ASM.steps(o, KIT.validate(o, { grid: true, steps: false })).steps;
-      o.strong = h.strong ? h.strong.score : null; o.motor = KIT.load(o);
+      o.strong = h.strong ? h.strong.score : null; o.motor = KIT.load(o); o.ride = KIT.ride(o);
       return { model: o, check: b.check, count: b.parts.length, strong: h.strong, added: h.added, base: T.base ? T.base.key : '', rows: b.parts.map(function (q) { return (q.unit || '') + '|' + [q.part, q.color, r2(q.x), r2(q.z), r2(q.h), q.rot].join(' '); }) };
     }
     /* итог сборки — в память (js/know.js): какие ошибки были и какие выводы сделал Claude */

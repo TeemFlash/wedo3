@@ -2,10 +2,11 @@
 (function () {
   'use strict';
   var $ = function (s) { return document.querySelector(s); };
-  var READY = LIB.all().map(function (d) {
+  function ready(d) {
     var m = LIB.get(d.key, { dist: true }), n = m.parts.length, k = m.steps.filter(function (s) { return !s.twin; }).length;
-    return { title: d.title, note: d.short, meta: n + ' ' + BOOK.plural(n, 'деталь', 'детали', 'деталей') + ' · ' + k + ' ' + BOOK.plural(k, 'шаг', 'шага', 'шагов'), pic: 'icons/lib/' + d.key + '.webp', src: { lib: d.key, opts: { dist: true } } };
-  });
+    return { title: d.title, note: d.short + (d.speed ? ', ' + String(d.speed).replace('.', ',') + ' м/с' : ''), meta: n + ' ' + BOOK.plural(n, 'деталь', 'детали', 'деталей') + ' · ' + k + ' ' + BOOK.plural(k, 'шаг', 'шага', 'шагов'), pic: 'icons/lib/' + d.key + '.webp', src: { lib: d.key, opts: { dist: true } } };
+  }
+  var RACE = LIB.all().filter(function (d) { return d.group === 'race'; }).map(ready), READY = LIB.all().filter(function (d) { return d.group !== 'race'; }).map(ready);
   var SMALL = [
     { title: 'Понижающая передача', note: 'Колесо медленнее мотора, но сильнее', src: { kind: 'bench', opts: { drive: 'down', dist: true } } },
     { title: 'Двойная понижающая', note: 'В 9 раз медленнее мотора', src: { kind: 'bench', opts: { drive: 'double', dist: false } } },
@@ -15,7 +16,7 @@
     { title: 'Червячная передача', note: 'Очень медленно и сильно', src: { kind: 'bench', opts: { drive: 'worm', dist: false } } }
   ];
   SMALL.forEach(function (r) { r.src.opts.title = r.title; });
-  var LISTS = { ready: READY, small: SMALL };
+  var LISTS = { race: RACE, ready: READY, small: SMALL };
 
   function toast(t, ms) {
     var el = $('#toast'); el.textContent = t; el.classList.add('on');

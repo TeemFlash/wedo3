@@ -23,7 +23,7 @@ var PHYS = (function () {
   /* Трение и потери. Н·мм — на один шарнир при любой нагрузке, eff — какая доля силы доходит через одну передачу.
      Замеров для этих деталей найти не удалось: это оценки с запасом, набор может задать свои в поле rub (js/sets/<набор>.js).
      pin — штифт с трением 2780, на нём шарнир еле крутится; smooth — гладкий штифт 6562; axle — ось в круглом отверстии */
-  var RUB = { pin: 15, smooth: 1, axle: 0.5, mu: 0.3, slide: 0.3, roll: 0.04, slope: 0.1, eff: { spur: 0.9, bevel: 0.85, worm: 0.4, belt: 0.9 }, belt: 15 };
+  var RUB = { pin: 15, smooth: 1, axle: 0.5, mu: 0.3, slide: 0.3, roll: 0.04, slope: 0.1, grip: 0.5, eff: { spur: 0.9, bevel: 0.85, worm: 0.4, belt: 0.9 }, belt: 15 };
   function rub() { var o = {}, own = SETS.cur.rub || {}; Object.keys(RUB).forEach(function (k) { o[k] = own[k] != null ? own[k] : RUB[k]; }); return o; }
   /* решение линейной системы наименьших квадратов (J^T J + e) x = J^T r */
   function solve(J, r, n) {
@@ -341,7 +341,7 @@ var PHYS = (function () {
         if (!s[2]) { slide += N; return; }
         F += N * (K.roll + K.mu * 2.4 / (s[2] * MM)); if (c.speed[s[0]] != null) { drive[s[0]] = drive[s[0]] || { N: 0, R: s[2] * MM }; drive[s[0]].N += N; dn += N; }
       });
-      if (dn > 0) Object.keys(drive).forEach(function (r) { var q = drive[r]; ask(+r, (F + K.slope * mg) * q.R * q.N / dn, 'roll'); ask(+r, K.slide * slide * q.R * q.N / dn, 'slide'); });
+      if (dn > 0) Object.keys(drive).forEach(function (r) { var q = drive[r]; ask(+r, F * q.R * q.N / dn, 'roll'); ask(+r, K.slope * mg * q.R * q.N / dn, 'slope'); ask(+r, K.slide * slide * q.R * q.N / dn, 'slide'); });
       else if (walks) { var w = mech.filter(function (M) { return M.free.length; })[0], a = w && Math.abs(w.poses[w.poses.length - 1].th - w.poses[0].th) || 1; if (w) { ask(w.root, K.slide * mg * info.gait.slip * MM / a * 2, 'slide'); ask(w.root, K.slope * mg * info.gait.step * MM / a, 'roll'); } }
       /* от последнего вала к мотору */
       var tree = [c.src], dad = {}, i, slip = [];
@@ -358,11 +358,20 @@ var PHYS = (function () {
       }
       var T = need[c.src] || 0, y = why[c.src] || {};
       info.power = { need: T, stall: W.stall, share: T / W.stall, why: y, slip: slip.length };
+      ride();
+      /* Езда по ровному полу. Чем сильнее нагружен мотор, тем медленнее он крутится: без груза W.free оборотов в минуту, на пределе силы ноль.
+         v — скорость, м/с; pull — какой груз (граммы силы) модель ещё тащит за собой, когда мотор нагружен до рабочего предела, но не больше, чем удержат шины */
+      function ride() {
+        var top = Object.keys(drive).sort(function (a, b) { return drive[b].N - drive[a].N; })[0]; if (top == null || !(y.slope > 0)) return;
+        var flat = T - y.slope, k = y.slope / (K.slope * mg), v = W.free / 60 * Math.max(0, 1 - flat / W.stall) * Math.abs(c.speed[top]) * 2 * Math.PI * drive[top].R / 1000;   /* k — сколько Н·мм на моторе стоит каждый ньютон тяги */
+        info.ride = { v: v, ratio: Math.abs(c.speed[top]), R: drive[top].R, flat: flat, pull: Math.max(0, Math.min((W.work - flat) / k, K.grip * dn - F)) / G, up: Math.max(0, r0.m / 1000 * v / Math.max(0.05, Math.min((W.stall - flat) / k, K.grip * dn - F))), wheels: Object.keys(drive).length };
+      }
       var most = Object.keys(y).sort(function (a, b) { return y[b] - y[a]; })[0], say = {
         lift: 'больше всего уходит на подъём веса: сделай эту часть легче или короче, уравновесь её или замедли передачу',
         pin: 'больше всего уходит на штифты с трением 2780 в шарнирах: на них тяги еле крутятся. Поставь в подвижные шарниры гладкие штифты 6562 или оси, а 2780 оставь там, где ничего не движется',
         axle: 'больше всего уходит на трение осей: убери лишние стенки, сквозь которые проходит вал',
         roll: 'больше всего уходит на то, чтобы катить модель: сделай её легче или замедли передачу',
+        slope: 'больше всего уходит на то, чтобы катить модель, особенно в горку: сделай её легче или замедли передачу',
         slide: 'больше всего уходит на опору, которая скользит по полу: замени её колёсами или перенеси вес на колёса'
       }[most];
       if (T > W.work) err.push('Мотор не потянет: в самом тяжёлом положении нужно ' + Math.round(T / W.stall * 100) + '% его предельной силы, а с запасом можно не больше ' + Math.round(W.work / W.stall * 100) + '%. ' + say.charAt(0).toUpperCase() + say.slice(1) + '.');

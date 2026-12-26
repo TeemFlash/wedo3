@@ -22,9 +22,10 @@
   /* ---------- Левая панель ---------- */
   function renderKinds() {
     var own = S.imported || S.ai;
-    var html = LIB.all().map(function (d) {
+    var last = '', html = LIB.all().map(function (d) {
+      var head = d.group === last ? '' : '<p class="kinds-h">' + (d.group === 'race' ? 'Гоночные машины' : 'Звери и машины') + '</p>'; last = d.group;
       var on = !own && S.lib === d.key;
-      return '<button type="button" class="kind pic' + (on ? ' on' : '') + '" role="radio" aria-checked="' + on + '" data-lib="' + d.key + '"><img alt="" src="icons/lib/' + d.key + '.webp"><span>' + d.name + '</span></button>';
+      return head + '<button type="button" class="kind pic' + (on ? ' on' : '') + '" role="radio" aria-checked="' + on + '" data-lib="' + d.key + '"><img alt="" src="icons/lib/' + d.key + '.webp"><span>' + d.name + '</span></button>';
     }).join('');
     var bench = !own && !S.lib;
     html += '<button type="button" class="kind' + (bench ? ' on' : '') + '" role="radio" aria-checked="' + bench + '" data-kind="bench">' + kicon('bench', 40) + '<span>Передача</span></button>';
@@ -82,7 +83,7 @@
   /* ---------- Прочность и что было в руках у ребёнка ----------
      Расчёт — только оценка. Поэтому спрашиваем, что стало с моделью на деле: ответ уходит в память генератора (js/know.js) */
   var H = null;   /* что ответили про эту модель: null, 'ask' — выбирают, что отвалилось, или готовый текст */
-  function hands() { return S.ai ? { title: S.ai.model.title, strong: S.ai.model.strong, motor: S.ai.model.motor, weak: S.ai.weak } : S.lib ? { title: LIB.info(S.lib).title, strong: LIB.info(S.lib).strong, motor: LIB.info(S.lib).motor, weak: LIB.info(S.lib).weak } : null; }
+  function hands() { return S.ai ? { title: S.ai.model.title, strong: S.ai.model.strong, motor: S.ai.model.motor, weak: S.ai.weak, ride: S.ai.model.ride } : S.lib ? { title: LIB.info(S.lib).title, strong: LIB.info(S.lib).strong, motor: LIB.info(S.lib).motor, weak: LIB.info(S.lib).weak, ride: LIB.info(S.lib).speed && { speed: LIB.info(S.lib).speed, pull: LIB.info(S.lib).pull } } : null; }
   function handsModel() { return S.ai ? S.ai.model : LIB.get(S.lib, { dist: !!S.opts.dist }); }
   /* крупные части модели, которые ребёнок назовёт сам: голова, хвост, колесо. У готовых моделей их знает zone в js/lib/*.js, у моделей Claude — верстак */
   function zones(m) {
@@ -101,7 +102,16 @@
     else b = '<div class="bchips"><button type="button" class="bchip" data-hands="fine">Держится крепко</button><button type="button" class="bchip" data-hands="broke">Что-то отвалилось</button><button type="button" class="bchip" data-hands="motor">Мотор не тянет</button><button type="button" class="bchip" data-hands="wire">Провод не помещается</button>' + (S.ai ? '<button type="button" class="bchip" data-hands="like">Нравится, запомни</button>' : '') + '</div>';
     return (h.strong ? '<div class="bopt"><span class="bopt-l">Прочность</span><div class="firm" role="img" aria-label="Прочность ' + h.strong + ' из 100"><i style="width:' + h.strong + '%"></i></div><p class="bfile">' + h.strong + ' из 100 по расчёту.' + (h.weak ? ' ' + esc(h.weak) : '') + '</p></div>' : '') +
       (h.motor ? '<div class="bopt"><span class="bopt-l">Нагрузка на мотор</span><div class="firm" role="img" aria-label="Мотор нагружен на ' + h.motor + ' процентов"><i style="width:' + h.motor + '%"></i></div><p class="bfile">' + h.motor + '% его предельной силы по расчёту, остальное — запас.</p></div>' : '') +
+      speedHtml(h) +
       '<div class="bopt"><span class="bopt-l">Уже собрали из деталей?</span>' + b + '</div>';
+  }
+  /* скорость по ровному полу; у гоночных машин рядом видно остальные */
+  function speedHtml(h) {
+    var r = h.ride, n = function (v) { return String(v).replace('.', ','); }, d = S.ai || !S.lib ? null : LIB.info(S.lib), t; if (!r || !r.speed) return '';
+    t = Math.round(3 / r.speed);
+    return '<div class="bopt"><span class="bopt-l">Скорость</span>' + (d && d.group === 'race' ? LIB.all().filter(function (q) { return q.group === 'race'; }).sort(function (a, b) { return b.speed - a.speed; }).map(function (q) {
+      return '<div class="lap' + (q.key === d.key ? ' on' : '') + '"><span>' + esc(q.name) + '</span><div class="firm"><i style="width:' + Math.round(q.speed * 100) + '%"></i></div><b>' + n(q.speed) + '</b></div>'; }).join('') : '') +
+      '<p class="bfile">' + n(r.speed) + ' м/с по расчёту: 3 метра за ' + t + ' ' + BOOK.plural(t, 'секунду', 'секунды', 'секунд') + '. Сила тяги ' + r.pull + ' г.</p></div>';
   }
   function handsClick(b) {
     var h = hands(), v = b.dataset.hands, m, u, part, sum; if (!h) return;
