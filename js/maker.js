@@ -57,6 +57,9 @@ var MAKER = (function () {
       if (m.bad.length) r = { errors: m.bad, warnings: [] };
       else r = KIT.validate(m, { grid: true, steps: false });
       var c = { model: m, res: r, errors: r.errors.slice(), warnings: r.warnings.slice() };
+      /* у ребёнка мотор уже не потянул такую же нагрузку: запас берём больше */
+      var pw = r.info && r.info.phys && r.info.phys.power, W = SETS.cur.power;
+      if (pw && W && !c.errors.length && pw.share > KNOW.drive() * W.work / W.stall) c.errors.push('Мотор не потянет: нагружен на ' + Math.round(100 * pw.share) + '% предельной силы, а после прошлых сборок, где мотору не хватило силы, можно до ' + limit() + '%.');
       if (!c.errors.length) {
         var a = ASM.steps(m, r); m.steps = a.steps; c.forced = a.forced;
         if (a.forced.length) c.warnings.push('Эти детали некуда вставить по прямой, им мешают соседние: ' + a.forced.slice(0, 6).join(', ') + '. Подвинь их или соседей.');
@@ -68,6 +71,7 @@ var MAKER = (function () {
       return c;
     }
     function copy(q) { var o = {}; for (var k in q) o[k] = q[k]; return o; }
+    function limit() { return Math.round(100 * KNOW.drive() * SETS.cur.power.work / SETS.cur.power.stall); }
 
     /* ---------- Ответы словами ---------- */
     function r2(v) { return Math.round(v * 100) / 100 + 0; }
@@ -170,6 +174,17 @@ var MAKER = (function () {
       (p.sway || []).filter(function (w) { return w.deg > 5; }).forEach(function (w) { s.push('качается на ' + w.deg + '°: ' + w.parts.slice(0, 5).join(', ') + (w.parts.length > 5 ? ' и ещё ' + (w.parts.length - 5) : '')); });
       return s.length ? 'На ходу: ' + s.join('; ') + '.' : '';
     }
+    /* сколько силы мотора уходит в самом тяжёлом положении и дотягиваются ли провода */
+    function effort(c) {
+      var i = c.res.info || {}, p = i.phys && i.phys.power, s = [], W = SETS.cur.power, by = {};
+      if (p && W) {
+        var most = Object.keys(p.why).filter(function (k) { return p.why[k] > 0.15 * p.need; }).sort(function (a, b) { return p.why[b] - p.why[a]; }).map(function (k) { return ({ lift: 'подъём веса', pin: 'штифты с трением в шарнирах', axle: 'трение осей', roll: 'качение', slide: 'опора, которая скользит' })[k] + ' ' + Math.round(100 * p.why[k] / p.stall) + '%'; });
+        s.push('Мотор в самом тяжёлом положении нагружен на ' + Math.round(100 * p.share) + '% предельной силы, можно до ' + limit() + '%' + (most.length ? ' (' + most.join(', ') + ')' : '') + '.');
+      }
+      T.parts.forEach(function (q) { by[q.id] = q; });
+      if (i.wires && i.wires.length) s.push('Провода проходят: ' + i.wires.map(function (w) { return (by[w.part] && SETS.is(by[w.part].part, 'motor') ? 'от мотора ' : 'от датчика ') + Math.round(w.cm) + ' см'; }).join(', ') + ' до разъёма хаба.');
+      return s.join(' ');
+    }
     function report(c, notes) {
       var s = [], n = c.errors.length;
       if (notes.length) s.push('Не выполнено:\n- ' + notes.join('\n- '));
@@ -177,6 +192,7 @@ var MAKER = (function () {
       else s.push('Ошибок нет: модель держится, механизм крутится и ничего не задевает.');
       if (c.warnings.length) s.push('Замечания:\n- ' + c.warnings.join('\n- '));
       if (!n && motion(c)) s.push(motion(c));
+      if (!n && effort(c)) s.push(effort(c));
       if (!n) s.push(firm(c, c.deep));
       s.push('Деталей: ' + T.parts.length + '. ' + size(c) + ' ' + bare(c));
       if (shape(c)) s.push(shape(c));
@@ -312,7 +328,7 @@ var MAKER = (function () {
       var o = LIB.fromGrid({ title: T.idea.title, how: w.how, program: w.program, blocks: w.blocks, swing: b.swing, parts: b.parts, steps: [], look: st ? { lat: 34, lon: 40 } : L || { lat: 24, lon: 40 } });
       o.parts.forEach(function (q, i) { q.unit = b.parts[i].unit; q.zone = zone(b.parts[i]); }); o.stand = st; if (st) o.show = L || { lat: 14, lon: 28 };
       o.steps = ASM.steps(o, KIT.validate(o, { grid: true, steps: false })).steps;
-      o.strong = h.strong ? h.strong.score : null;
+      o.strong = h.strong ? h.strong.score : null; o.motor = KIT.load(o);
       return { model: o, check: b.check, count: b.parts.length, strong: h.strong, added: h.added, base: T.base ? T.base.key : '', rows: b.parts.map(function (q) { return (q.unit || '') + '|' + [q.part, q.color, r2(q.x), r2(q.z), r2(q.h), q.rot].join(' '); }) };
     }
     /* итог сборки — в память (js/know.js): какие ошибки были и какие выводы сделал Claude */

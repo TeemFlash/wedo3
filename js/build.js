@@ -82,7 +82,7 @@
   /* ---------- Прочность и что было в руках у ребёнка ----------
      Расчёт — только оценка. Поэтому спрашиваем, что стало с моделью на деле: ответ уходит в память генератора (js/know.js) */
   var H = null;   /* что ответили про эту модель: null, 'ask' — выбирают, что отвалилось, или готовый текст */
-  function hands() { return S.ai ? { title: S.ai.model.title, strong: S.ai.model.strong, weak: S.ai.weak } : S.lib ? { title: LIB.info(S.lib).title, strong: LIB.info(S.lib).strong, weak: LIB.info(S.lib).weak } : null; }
+  function hands() { return S.ai ? { title: S.ai.model.title, strong: S.ai.model.strong, motor: S.ai.model.motor, weak: S.ai.weak } : S.lib ? { title: LIB.info(S.lib).title, strong: LIB.info(S.lib).strong, motor: LIB.info(S.lib).motor, weak: LIB.info(S.lib).weak } : null; }
   function handsModel() { return S.ai ? S.ai.model : LIB.get(S.lib, { dist: !!S.opts.dist }); }
   /* крупные части модели, которые ребёнок назовёт сам: голова, хвост, колесо. У готовых моделей их знает zone в js/lib/*.js, у моделей Claude — верстак */
   function zones(m) {
@@ -98,14 +98,17 @@
     var h = hands(), b; if (!h) return '';
     if (H === 'ask') b = '<p class="bfile">Что отвалилось?</p><div class="bchips">' + zones(handsModel()).map(function (u, i) { return '<button type="button" class="bchip" data-broke="' + i + '">' + esc(u.name) + '</button>'; }).join('') + '<button type="button" class="bchip" data-broke="-1">Другая деталь</button><button type="button" class="bchip" data-hands="back">Отмена</button></div>';
     else if (H) b = '<p class="bfile">' + esc(H) + '</p>';
-    else b = '<div class="bchips"><button type="button" class="bchip" data-hands="fine">Держится крепко</button><button type="button" class="bchip" data-hands="broke">Что-то отвалилось</button>' + (S.ai ? '<button type="button" class="bchip" data-hands="like">Нравится, запомни</button>' : '') + '</div>';
+    else b = '<div class="bchips"><button type="button" class="bchip" data-hands="fine">Держится крепко</button><button type="button" class="bchip" data-hands="broke">Что-то отвалилось</button><button type="button" class="bchip" data-hands="motor">Мотор не тянет</button><button type="button" class="bchip" data-hands="wire">Провод не помещается</button>' + (S.ai ? '<button type="button" class="bchip" data-hands="like">Нравится, запомни</button>' : '') + '</div>';
     return (h.strong ? '<div class="bopt"><span class="bopt-l">Прочность</span><div class="firm" role="img" aria-label="Прочность ' + h.strong + ' из 100"><i style="width:' + h.strong + '%"></i></div><p class="bfile">' + h.strong + ' из 100 по расчёту.' + (h.weak ? ' ' + esc(h.weak) : '') + '</p></div>' : '') +
+      (h.motor ? '<div class="bopt"><span class="bopt-l">Нагрузка на мотор</span><div class="firm" role="img" aria-label="Мотор нагружен на ' + h.motor + ' процентов"><i style="width:' + h.motor + '%"></i></div><p class="bfile">' + h.motor + '% его предельной силы по расчёту, остальное — запас.</p></div>' : '') +
       '<div class="bopt"><span class="bopt-l">Уже собрали из деталей?</span>' + b + '</div>';
   }
   function handsClick(b) {
     var h = hands(), v = b.dataset.hands, m, u, part, sum; if (!h) return;
     if (v === 'broke') H = 'ask';
     else if (v === 'back') H = null;
+    else if (v === 'motor') { KNOW.failed('motor', h.title); H = 'Запомнил. В следующих моделях оставлю мотору больше запаса. Проверь ещё батарейки: на севших мотор слабеет.'; }
+    else if (v === 'wire') { KNOW.failed('wire', h.title); H = 'Запомнил. В следующих моделях оставлю проводам больше места.'; }
     else if (v === 'fine') { KNOW.fine(); H = 'Отлично, запомнил: так держится хорошо.'; }
     else if (v === 'like') { KNOW.like({ title: h.title, ask: S.ai.request, base: S.ai.base, strong: h.strong, rows: S.ai.rows }); H = 'Запомнил. Следующие модели Claude будет делать с оглядкой на эту.'; }
     else {

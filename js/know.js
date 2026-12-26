@@ -20,7 +20,10 @@ var KNOW = (function () {
     { for: 'studs', t: 'Раму замыкай в коробку: две балки вдоль и пластины поперёк на обоих концах. Две параллельные балки, связанные только посередине, складываются.' },
     { for: 'studs', t: 'На одном шипе — только мелочь, которая при поломке отвалится одна: фара, зуб, скос. Круглая пластина 4×4 (ухо, щит) на одном боковом шипе слетит, если за неё взяться: ищи два шипа или штифт.' },
     { for: 'pins', t: 'Штифт с трением держит впятеро крепче шипа, но одна деталь на одном штифте вертится. Жёстко — это два штифта рядом. Самое прочное место: слои, которые прижаты друг к другу шипами и ещё стянуты вертикальной балкой на штифтах.' },
+    { for: 'pins', t: 'Штифт с трением — это тормоз. Один такой штифт в шарнире, который крутится, забирает до четверти силы мотора, а четыре могут его остановить. Штифты с трением ставь туда, где детали не двигаются друг относительно друга, а в шарниры тяг, лап и рычагов — гладкие штифты и оси.' },
     { for: 'pins', t: 'Гладкий штифт и ось в круглом отверстии ничего не держат вдоль: закрой их втулкой с обеих сторон. Ось — в двух опорах по разные стороны от шестерёнки, иначе зубья разойдутся под нагрузкой.' },
+    { for: 'all', t: 'Провода не нарисованы, но они есть: у мотора и датчика сзади выходит плоский провод, на конце у него штекер. За выходом провода оставь пустой шип, перед разъёмами хаба — два пустых шипа и проход для руки сбоку или сверху, а между ними щель шириной в шип, куда не попадают шестерёнки, тяги и колёса. Реши, где пройдут провода, до того как строить корпус: потом для них уже нет места.' },
+    { for: 'all', t: 'Один мотор двигает всё сразу: везёт вес модели, поднимает подвижную часть и пересиливает трение в каждом шарнире. Считай в самом тяжёлом положении, а не в среднем, и оставляй половину силы в запас: батарейки садятся, а ребёнок придерживает модель рукой. Не хватает — облегчи то, что поднимается, приблизь тягу к краю, замедли передачу или убери трение.' },
     { for: 'all', t: 'Проверка руками: модель поднимают за самое удобное место (кабину, спину, голову), роняют с ладони и тянут за всё, что торчит. Реши заранее, за что ребёнок возьмётся, и начни прочность оттуда.' }
   ];
 
@@ -32,7 +35,10 @@ var KNOW = (function () {
     { sets: ['wedo2'], t: 'Слон. Кирпичи ног заходили под балку 1×8 только половиной и отлетали при падении. Помогло: плитка 4162 рядом с балкой, на тех же кирпичах, связала переднюю и заднюю ногу.' },
     { sets: ['wedo2'], t: 'Тираннозавр. Хвост был пристыкован к спине встык и отламывался от 120 граммов, щиколотка на двух шипах — от 70. Помогло: кирпич 2×4 ровно под стыком хвоста и две пластины 1×2 поверх стыка, а в ноге второй кирпич рядом, чтобы слой держали 4 шипа.' },
     { sets: ['wedo2'], t: 'Карусель и пропеллер. Пластина под мотором держалась на двух задних шипах хаба, и мотор срывался от 70 граммов. Помогло: сдвинуть её на 2 шипа назад или взять пластину 2×16, чтобы под мотором было 6 шипов хаба.' },
-    { sets: ['wedo2'], t: 'Собака. Хвост из двух перевёрнутых скосов 3665a стоял на одном шипе и отламывался от 190 граммов. Помогло: плитка 3069b поверх стыка с соседним скосом. Ещё одна ошибка: пластина на лбу лежала под крышей головы, а под ней было пусто, и вставить её руками было некуда. Помогло: заполнить место под ней такими же пластинами и собирать голову снизу вверх.' }
+    { sets: ['wedo2'], t: 'Собака. Хвост из двух перевёрнутых скосов 3665a стоял на одном шипе и отламывался от 190 граммов. Помогло: плитка 3069b поверх стыка с соседним скосом. Ещё одна ошибка: пластина на лбу лежала под крышей головы, а под ней было пусто, и вставить её руками было некуда. Помогло: заполнить место под ней такими же пластинами и собирать голову снизу вверх.' },
+    { sets: ['wedo2'], t: 'Первая сборка из настоящих деталей (26 декабря 2026). Ребёнок не смог подключить провода: детали стояли вплотную к мотору и датчику. Хаб отодвинули от мотора на шип, датчик — от шестерёнок и кирпичей, в крупе слона сделали проём, за хабом вертолёта убрали кирпич.' },
+    { sets: ['wedo2'], t: 'Лапы на колёсах (обезьяна, собака, основа run). Палец в колесе и плечо были на чёрных штифтах с трением, и мотору не хватало силы: 84% предела. Помогло: палец — гладкий штифт 6562, осью в шкив и с полувтулкой 32123a изнутри, плечо — 18651, штифтом в балку, лапа на его гладкой оси, снаружи втулка 3713. Стало 33%. Так же сделаны ноги тираннозавра: было 63%, стало 29%.' },
+    { sets: ['wedo2'], t: 'Самосвал. Кузов весом 60 граммов на рычаге требовал от ремня втрое больше, чем он держит. Помогло: два ремня рядом на четырёх шкивах и гладкий штифт вместо штифта с трением.' }
   ];
 
   /* ---------- Что значит ошибка проверки ----------
@@ -45,6 +51,8 @@ var KNOW = (function () {
     ['teeth', /Зубья|слишком близко|не крутится от мотора|ни с чем не сцеплен|зубьями в другую сторону/, 'Шестерёнки не сцеплены. Считай расстояние между осями по таблице передач, а не на глаз.'],
     ['loose', /Болтается|Не прикреплен|не надет|держится только на/, 'Деталь ни на чём не держится. Низ детали должен точно совпасть с верхом нижней, и под ней нужен хотя бы один шип.'],
     ['slip', /выпадет|вывалится|выскользнет|соскользнёт|съед/, 'Ось или деталь на ней выпадает. С обеих сторон нужна втулка или стенка.'],
+    ['wire', /Провод|К разъёмам хаба/, 'Проводу нет места. За выходом провода у мотора и датчика оставляй пустой шип, перед разъёмами хаба — два шипа и проход для руки.'],
+    ['force', /Мотор не потянет|проскользнёт/, 'Мотору или ремню не хватает силы. В подвижных шарнирах — гладкие штифты 6562 и оси, поднимаемая часть лёгкая, тяга ближе к её краю.'],
     ['plug', /Штекер/, 'Закрыт разъём хаба. Перед разъёмами оставляй 1,5 шипа пустыми.'],
     ['fall', /упадёт|стоит неустойчиво|центр тяжести/, 'Модель падает. Тяжёлое (хаб, мотор) держи над серединой опоры.'],
     ['hang', /на одном шипе/, 'Тяжёлая часть висит на одном шипе. Перекрой стык ещё одной деталью.'],
@@ -55,7 +63,7 @@ var KNOW = (function () {
 
   /* ---------- 3. Память устройства ---------- */
   var mem = null;
-  function empty() { return { v: 1, errs: {}, lessons: [], broke: [], hold: {}, liked: [], log: [] }; }
+  function empty() { return { v: 1, errs: {}, lessons: [], broke: [], hold: {}, drive: 1, liked: [], log: [] }; }
   function text(s, n) { return String(s == null ? '' : s).replace(/[\u0000-\u001f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n || 260); }
   function num(v, a, b) { v = +v; return isFinite(v) ? Math.max(a, Math.min(b, v)) : a; }
   function setKey() { return typeof SETS !== 'undefined' && SETS.cur ? SETS.cur.key : ''; }
@@ -70,14 +78,17 @@ var KNOW = (function () {
       if (q.n) o.errs[K[0]] = q;
     });
     o.lessons = arr(d.lessons).map(function (l) { return { t: text(l && l.t), n: Math.round(num(l && l.n, 1, 1e4)), at: num(l && l.at, 0, 1e14), from: text(l && l.from, 40), set: text(l && l.set, 20) }; }).filter(function (l) { return l.t.length > 11; }).slice(-KEEP);
-    o.broke = arr(d.broke).map(function (l) { return { model: text(l && l.model, 40), what: text(l && l.what, 60), how: text(l && l.how, 90), n: Math.round(num(l && l.n, 1, 1e4)), at: num(l && l.at, 0, 1e14), set: text(l && l.set, 20) }; }).filter(function (l) { return l.what; }).slice(-KEEP);
+    o.broke = arr(d.broke).map(function (l) { return { model: text(l && l.model, 40), what: text(l && l.what, 60), how: text(l && l.how, 90), n: Math.round(num(l && l.n, 1, 1e4)), at: num(l && l.at, 0, 1e14), set: text(l && l.set, 20), kind: FAILS[l && l.kind] ? l.kind : '' }; }).filter(function (l) { return l.what; }).slice(-KEEP);
     ['stud', 'pin', 'smooth', 'axle', 'ball', 'turn'].forEach(function (k) { if (d.hold && isFinite(+d.hold[k]) && d.hold[k] != null) o.hold[k] = num(d.hold[k], LOW, 1); });
+    o.drive = d.drive == null ? 1 : num(d.drive, LOW, 1);
     o.liked = arr(d.liked).map(function (m) {
       return { title: text(m && m.title, 40), ask: text(m && m.ask, 120), base: text(m && m.base, 20), strong: Math.round(num(m && m.strong, 0, 100)), at: num(m && m.at, 0, 1e14), set: text(m && m.set, 20), rows: arr(m && m.rows).slice(0, 160).map(function (r) { return text(r, 70); }).filter(function (r) { return /^[^|]*\|[0-9a-z]+ \d+ -?[\d.]+ -?[\d.]+ -?[\d.]+ [-+*@\w]+$/.test(r); }) };
     }).filter(function (m) { return m.title && m.rows.length > 5; }).slice(-LIKED);
     o.log = arr(d.log).map(function (l) { return { title: text(l && l.title, 40), parts: Math.round(num(l && l.parts, 0, 999)), strong: Math.round(num(l && l.strong, 0, 100)), edits: Math.round(num(l && l.edits, 0, 99)), errs: Math.round(num(l && l.errs, 0, 9999)), at: num(l && l.at, 0, 1e14) }; }).filter(function (l) { return l.title; }).slice(-40);
     return o;
   }
+  /* что ещё пошло не так в жизни, кроме поломки */
+  var FAILS = { motor: 'мотор не потянул', wire: 'проводам не хватило места' };
   var LOW = 0.5;   /* сильнее чем вдвое проверку не ужесточаем: иначе ни одна модель её не пройдёт */
   function get() {
     if (!mem) { var d = null; try { d = JSON.parse(localStorage.getItem(KEY)); } catch (e) { d = null; } mem = clean(d); }
@@ -156,6 +167,13 @@ var KNOW = (function () {
   function said(sum) {
     return Object.keys(sum || {}).map(function (k) { return k === 'stud' ? STRONG.how({ kind: k, n: sum[k] }) : HOW[k]; }).filter(function (t, i, a) { return a.indexOf(t) === i; }).join(' и ');
   }
+  function failed(kind, title) {   /* модель не развалилась, но не заработала: мотору не хватило силы или провод некуда деть */
+    var m = get(), t = text(title, 40), same = m.broke.filter(function (b) { return b.model === t && b.kind === kind; })[0]; if (!FAILS[kind]) return;
+    if (same) { same.n++; same.at = Date.now(); } else m.broke.push({ model: t, what: FAILS[kind], how: '', n: 1, at: Date.now(), set: setKey(), kind: kind });
+    if (kind === 'motor') m.drive = Math.max(LOW, m.drive * 0.85);
+    save();
+  }
+  function drive() { return get().drive; }
   function broke(o) {   /* o: { title, what, sum } — что отвалилось и чем оно держалось */
     var m = get(), what = text(o.what, 60), how = said(o.sum), same = m.broke.filter(function (b) { return b.model === text(o.title, 40) && b.what === what; })[0];
     if (!what) return;
@@ -165,7 +183,7 @@ var KNOW = (function () {
     save();
   }
   function fine() {   /* модель выдержала: понемногу возвращаем обычные числа */
-    var m = get(); Object.keys(m.hold).forEach(function (k) { m.hold[k] = Math.min(1, m.hold[k] * 1.04); if (m.hold[k] > 0.995) delete m.hold[k]; }); save();
+    var m = get(); Object.keys(m.hold).forEach(function (k) { m.hold[k] = Math.min(1, m.hold[k] * 1.04); if (m.hold[k] > 0.995) delete m.hold[k]; }); m.drive = m.drive * 1.04 > 0.995 ? 1 : m.drive * 1.04; save();
   }
   /* поправка к прочности соединений (js/strong.js): из набора и из опыта ребёнка */
   function hold(H) {
@@ -195,7 +213,7 @@ var KNOW = (function () {
   function times(n) { var d = n % 10, h = n % 100; return n + (d > 1 && d < 5 && (h < 12 || h > 14) ? ' раза' : ' раз'); }
   function prompt() {
     var m = get(), out = [], b = m.broke.filter(here).sort(function (x, y) { return y.at - x.at; }).slice(0, 10), h = habits().slice(0, 8), l = m.lessons.filter(here).sort(function (x, y) { return worth(y) - worth(x); }).slice(0, SHOW), k = m.liked.filter(here);
-    if (b.length) out.push('Сломалось в руках у ребёнка (это важнее всего остального):\n' + b.map(function (x) { return '- «' + x.model + '»: отвалилось: ' + x.what + (x.how ? '; держалось ' + x.how : '') + (x.n > 1 ? ', ' + times(x.n) : '') + '.'; }).join('\n') + '\nТакое же место в новой модели закрепи вдвое надёжнее.');
+    if (b.length) out.push('Сломалось в руках у ребёнка (это важнее всего остального):\n' + b.map(function (x) { return '- «' + x.model + '»: ' + (x.kind ? '' : 'отвалилось: ') + x.what + (x.how ? '; держалось ' + x.how : '') + (x.n > 1 ? ', ' + times(x.n) : '') + '.'; }).join('\n') + '\nТакое же место в новой модели закрепи вдвое надёжнее.' + (m.drive < 1 ? ' Мотору оставь больше запаса: меньше трения и веса.' : '') + (b.some(function (x) { return x.kind === 'wire'; }) ? ' Проводам дай вдвое больше места, чем требует проверка.' : ''));
     if (h.length) out.push('Ошибки, которые повторяются от сборки к сборке:\n' + h.map(function (x) { return '- ' + x.t + ' (' + times(x.n) + ')'; }).join('\n'));
     if (l.length) out.push('Выводы, которые Claude сделал после прошлых моделей:\n' + l.map(function (x) { return '- ' + x.t + (x.n > 1 ? ' (подтвердилось ' + times(x.n) + ')' : ''); }).join('\n'));
     if (k.length) out.push('Модели, которые ребёнку понравились (деталь, цвет, x, z, h, поворот). Бери приёмы, но не копируй целиком:\n' + k.slice(-2).map(function (x) {
@@ -208,7 +226,7 @@ var KNOW = (function () {
   /* ---------- Настройки: посмотреть, стереть, перенести ---------- */
   function list() {
     var m = get();
-    return m.broke.map(function (b, i) { return { id: 'b' + i, kind: 'Сломалось', t: '«' + b.model + '»: ' + b.what + (b.how ? '. Держалось ' + b.how : ''), n: b.n, at: b.at }; })
+    return m.broke.map(function (b, i) { return { id: 'b' + i, kind: b.kind ? 'Не заработало' : 'Сломалось', t: '«' + b.model + '»: ' + b.what + (b.how ? '. Держалось ' + b.how : ''), n: b.n, at: b.at }; })
       .concat(m.liked.map(function (b, i) { return { id: 'k' + i, kind: 'Понравилось', t: '«' + b.title + '», ' + b.rows.length + ' деталей', n: 1, at: b.at }; }))
       .concat(m.lessons.map(function (l, i) { return { id: 'l' + i, kind: 'Вывод', t: l.t, n: l.n, at: l.at }; }).sort(function (a, b) { return b.n - a.n || b.at - a.at; }))
       .concat(habits().map(function (h) { return { id: 'e' + h.key, kind: 'Частая ошибка', t: h.t, n: h.n, at: 0 }; }));
@@ -230,8 +248,8 @@ var KNOW = (function () {
     d.liked.forEach(function (l) { if (!m.liked.some(function (x) { return x.title === l.title; })) { m.liked.push(l); n++; } }); m.liked = m.liked.slice(-LIKED);
     Object.keys(d.errs).forEach(function (k) { var a = m.errs[k], b = d.errs[k]; if (!a) { m.errs[k] = b; n++; } else { a.n = Math.max(a.n, b.n); a.b = Math.max(a.b, b.b); } });
     Object.keys(d.hold).forEach(function (k) { m.hold[k] = Math.min(m.hold[k] || 1, d.hold[k]); });
-    save(); return n;
+    m.drive = Math.min(m.drive, d.drive); save(); return n;
   }
 
-  return { rules: rules, base: base, prompt: prompt, learn: learn, diary: diary, grip: grip, said: said, broke: broke, fine: fine, hold: hold, like: like, list: list, forget: forget, clear: clear, dump: dump, load: load, log: function () { return get().log.slice(); }, kindOf: kindOf, RULES: RULES, BASE: BASE };
+  return { failed: failed, drive: drive, rules: rules, base: base, prompt: prompt, learn: learn, diary: diary, grip: grip, said: said, broke: broke, fine: fine, hold: hold, like: like, list: list, forget: forget, clear: clear, dump: dump, load: load, log: function () { return get().log.slice(); }, kindOf: kindOf, RULES: RULES, BASE: BASE };
 })();

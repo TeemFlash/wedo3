@@ -56,7 +56,7 @@ var STRONG = (function () {
       if (!S.inHoles) return;
       S.inHoles.forEach(function (h) {
         var a = dot(sub(h.e0, S.p0), S.axis), b = dot(sub(h.e1, S.p0), S.axis), lo = Math.max(Math.min(a, b), S.span[0]), hi = Math.min(Math.max(a, b), S.span[1]);
-        var x = h.type === 'x', ax = S.t === 'axle', kind = ax && x ? 'axle' : S.part === '6562' || S.part === '18651' ? 'smooth' : ax ? 'free' : S.part === '2780' && h.type === 'r' ? 'pin' : 'smooth';
+        var x = h.type === 'x', ax = S.t === 'axle', kind = ax && x ? 'axle' : S.part === '6562' ? (dot(sub(h.c, S.p0), S.axis) < 0 ? 'smooth' : 'free') : S.part === '18651' ? (dot(sub(h.c, S.p0), S.axis) < -10 ? 'pin' : 'free') : ax ? 'free' : S.part === '2780' && h.type === 'r' ? 'pin' : 'smooth';
         put({ a: S, b: h.P, kind: kind, n: 1, d: S.axis, motor: h.motor, pts: [mm(add(S.p0, S.axis, lo + 1)), mm(add(S.p0, S.axis, hi - 1))],
           ka: kind === 'free' ? 0 : 30, kt: 100, ra: kind === 'axle' ? (h.motor ? 5 : 5e3) : kind === 'pin' ? 300 : 0.5, rt: 200 });
       });

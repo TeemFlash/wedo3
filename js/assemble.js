@@ -131,7 +131,7 @@ var ASM = (function () {
   /* какая доля детали видна глазу в направлении e, если вокруг стоят коробки boxes */
   function open(P, e, boxes) {
     var seen = 0, all = 0;
-    P.boxes.forEach(function (b) {
+    (P.boxes || []).forEach(function (b) {
       for (var k = 0; k < 3; k++) {
         if (Math.abs(e[k]) < 0.05) continue;
         var a = (k + 1) % 3, c = (k + 2) % 3, area = (b[a + 3] - b[a]) * (b[c + 3] - b[c]) * Math.abs(e[k]) / 9;
@@ -161,7 +161,7 @@ var ASM = (function () {
     list.forEach(function (s) {
       var key = s.sub || '', map = done[key] = done[key] || {}, ids = s.attach ? Object.keys(done[s.attach] || {}) : s.parts;
       if (!Object.keys(map).length) { if (s.sub) now = 0; ids.forEach(function (id) { map[id] = 1; }); return; }
-      var boxes = [].concat.apply([], Object.keys(map).map(function (id) { return by[id].boxes; })), news = ids.map(function (id) { return by[id]; });
+      var boxes = [].concat.apply([], Object.keys(map).map(function (id) { return by[id].boxes || []; })), news = ids.map(function (id) { return by[id]; });
       T.eye(eyes[now]);
       var mv = T.moves(ids, map), vis = [], way = [], sc = eyes.map(function (e, i) {
         var v = 0; news.forEach(function (P) { v += open(P, e, boxes) / news.length; });

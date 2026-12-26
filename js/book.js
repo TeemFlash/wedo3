@@ -520,7 +520,7 @@ var BOOK = (function () {
     fitDraw(g, img, 800, 60, 940, model.blocks ? 760 : 1050);
     font(g, 112, 900); g.fillStyle = '#1f9d55'; g.fillText('Готово!', 76, 190);
     font(g, 32, 800); g.fillStyle = INK; var y = 262; y += 42 * wrap(g, model.program || model.finish || '', 80, y, 700, 42, 11);
-    if (model.blocks && !model.wired) { var sens = all.some(function (it) { return SETS.is(it.id, 'sensor'); }); g.fillStyle = '#1f7a45'; wrap(g, 'Перед запуском подключи к смартхабу ' + (sens ? 'мотор и датчик' : 'мотор') + ': разъём любой.', 80, y + 24, 700, 42, 2); }
+    if (model.blocks) { var sens = all.some(function (it) { return SETS.is(it.id, 'sensor'); }); g.fillStyle = '#1f7a45'; wrap(g, 'Перед запуском подключи к смартхабу ' + (sens ? 'мотор и датчик' : 'мотор') + ': разъём любой. Лишний провод сложи петлёй и убери подальше от шестерёнок и колёс.', 80, y + 24, 700, 42, 4); }
     font(g, 19, 700); g.fillStyle = INK2;
     wrap(g, '3D-модели деталей: LDraw Parts Library, лицензия Creative Commons Attribution 2.0, авторы — в parts/CREDITS.txt. LEGO и WeDo — товарные знаки LEGO Group, которая не связана с этим приложением.', 80, PH - 66, PW - 160, 25, 2);
     if (!model.blocks || typeof W === 'undefined') return p;
